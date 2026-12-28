@@ -1,0 +1,9 @@
+# The title waits. Whoever then does nothing flies wide of the gates and loses all shields.
+seed 7
+wait 60
+expect state = menu
+expect ship.z = 0
+tap go
+expect state = playing
+until state = lost within 30s
+expect shields = 0

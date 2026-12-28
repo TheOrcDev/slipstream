@@ -1,0 +1,97 @@
+/// How the ship lies in its turns, and the camera that comes after it. Worked out step by step from the flight, so that
+/// `draw` only has to look between two of them.
+namespace game
+
+const LENS: f32 = 60.0
+const BEHIND: f32 = 5.1
+
+/// Where the two wing tips are, and how much of a trail they leave there.
+@derive(Copy)
+struct Tips { left: kit.Vec3, right: kit.Vec3, much: f32 }
+
+@derive(Copy)
+struct Pose {
+    at: kit.Vec3 = kit.Vec3 {}
+    /// Radians: over to the right, nose up, nose to the right.
+    bank: f32 = 0.0
+    nose: f32 = 0.0
+    swing: f32 = 0.0
+    /// Where the camera is across; it comes after the ship.
+    eye: kit.Vec3 = kit.Vec3 {}
+    roll: f32 = 0.0
+    lens: f32 = LENS
+    behind: f32 = BEHIND
+    /// How far the camera has come from the title's place (0) to behind the ship (1).
+    chase: f32 = 0.0
+    /// 1 right after a blow, then less and less. `kick` the same for a gate.
+    jolt: f32 = 0.0
+    kick: f32 = 0.0
+    /// 0 the engines idle, 1 they drive, 2 they push.
+    power: f32 = 0.25
+}
+
+fn near(from: f32, to: f32, k: f32) -> f32 { from + (to - from) * k }
+
+/// `flown`: this step was flown, so what it brought is new.
+fn Pose.follow(mut p: Pose, f: Flight, flying: bool, flown: bool) {
+    let (side, rise) = (f.velocity.x / STEER, f.velocity.y / STEER)
+    p.at = f.at
+    // the camera looks down on it from behind: a nose far down would turn the tail right into the eye
+    p.bank = near(p.bank, side * 0.95, 0.17)
+    p.nose = near(p.nose, rise * (if rise > 0.0 { 0.23 } else { 0.06 }), 0.17)
+    p.swing = near(p.swing, side * 0.20, 0.13)
+    p.eye = kit.vec3(near(p.eye.x, f.at.x, 0.125), near(p.eye.y, f.at.y, 0.27), 0.0)
+    p.roll = near(p.roll, side * 0.23, 0.08)
+    let fast = ((f.speed - CRUISE) / 30.0).clamp(-0.3, 1.2)
+    p.lens = near(p.lens, LENS + fast * 15.0, 0.07)
+    p.behind = near(p.behind, BEHIND + fast * 0.9, 0.07)
+    let there = if !flying || f.over() { 0.0 } else { 1.0 }
+    // out to the title's place slowly, in behind the ship quickly
+    p.chase = (p.chase + (if there > p.chase { 1.0 / 70.0 } else { -1.0 / 110.0 })).clamp(0.0, 1.0)
+    p.jolt = p.jolt * 0.93
+    p.kick = p.kick * 0.90
+    if flown && f.note != .Nothing && f.noted == f.ticks {
+        if f.note == .Struck || f.note == .Missed { p.jolt = if f.note == .Struck { 1.0 } else { 0.55 } }
+        if f.note == .Clean || f.note == .Through { p.kick = 1.0 }
+        if f.note == .Close { p.kick = p.kick.max(0.6) ; p.jolt = p.jolt.max(0.42) }
+    }
+    if flown && f.lit > 0 && f.lit == f.ticks { p.kick = p.kick.max(0.9) }
+    let power = if !flying || f.over() { 0.25 } else if f.pushing { 2.0 } else if f.hurt > 0 && f.ticks < f.hurt + 25 { 0.35 } else { 1.0 }
+    p.power = near(p.power, power, 0.12)
+}
+
+fn Pose.mix(a: Pose, b: Pose, k: f32) -> Pose {
+    Pose {
+        at: a.at.mix(b.at, k), bank: near(a.bank, b.bank, k), nose: near(a.nose, b.nose, k), swing: near(a.swing, b.swing, k)
+        eye: a.eye.mix(b.eye, k), roll: near(a.roll, b.roll, k), lens: near(a.lens, b.lens, k), behind: near(a.behind, b.behind, k)
+        chase: near(a.chase, b.chase, k), jolt: near(a.jolt, b.jolt, k), kick: near(a.kick, b.kick, k), power: near(a.power, b.power, k)
+    }
+}
+
+fn Pose.turn(p: Pose) -> kit.Turn {
+    // it hangs a little uneasily while it waits
+    let idle = 1.0 - p.chase
+    kit.turn_about(kit.RIGHT, p.nose + idle * 0.03).then(kit.turn_about(kit.UP, -p.swing)).then(kit.turn_about(kit.AHEAD, p.bank + idle * 0.10))
+}
+
+fn Pose.tips(p: Pose) -> Tips {
+    let turn = p.turn()
+    Tips {
+        left: p.at.plus(turn.apply(kit.vec3(-1.17, 0.02, 0.62))), right: p.at.plus(turn.apply(kit.vec3(1.17, 0.02, 0.62)))
+        much: ((p.bank.abs() - 0.12) * 1.8).clamp(0.0, 1.0).max((p.power - 1.1).clamp(0.0, 0.7)) * p.chase
+    }
+}
+
+fn Pose.camera(p: Pose, time: f32) -> kit.Camera {
+    // on the title and at the end: beside the ship, a little ahead of time's drift
+    let drift = (time * 0.23).sin()
+    let still = kit.camera(
+        p.at.plus(kit.vec3(2.75 + drift * 0.35, 1.15 + (time * 0.31).sin() * 0.12, 3.5 - drift * 0.25)),
+        p.at.plus(kit.vec3(-3.05, 0.20, -0.9)), 49.0)
+    let from = kit.vec3(p.eye.x, p.eye.y + 1.95, p.at.z + p.behind - p.kick * 0.35)
+    let to = kit.vec3(near(p.eye.x, p.at.x, 0.45), near(p.eye.y, p.at.y, 0.45) + 0.62, p.at.z - 11.0)
+    let shake = kit.vec3((time * 83.0).sin(), (time * 67.0 + 1.3).cos(), 0.0).times(p.jolt * p.jolt * 0.20)
+    let behind = kit.camera(from.plus(shake), to.plus(shake.times(-1.4)), p.lens + p.kick * 2.6)
+    behind.up = kit.turn_about(behind.ahead, p.roll + p.jolt * p.jolt * 0.05 * (time * 59.0).sin()).apply(behind.up)
+    if p.chase >= 1.0 { behind } else { still.mix(behind, smooth(p.chase)) }
+}

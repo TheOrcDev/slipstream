@@ -1,0 +1,303 @@
+# Straight into a rock: it breaks and costs one shield. Four gates in a row bring that back.
+seed 7
+level medium
+hold go 1
+wait 231
+hold left 2
+wait 13
+hold right 4
+wait 4
+hold right 4
+wait 5
+hold right 3
+wait 4
+hold right 2
+wait 2
+hold right 2
+wait 4
+hold right 1
+wait 1
+hold right 1
+wait 1
+hold right 1
+wait 2
+hold right 1
+wait 80
+hold go 13
+hold left+go 3
+hold go 96
+hold right+go 3
+hold go 3
+hold right+go 2
+hold right+up+go 1
+hold up+go 1
+hold go 2
+hold right+go 2
+hold go 2
+hold right+up+go 2
+hold right+go 1
+hold go 3
+hold right+go 1
+hold right+up+go 2
+hold right+go 1
+hold go 4
+hold up+go 1
+hold right+up+go 2
+hold up+go 1
+hold go 3
+hold right+go 3
+hold go 1
+hold up+go 1
+hold go 2
+hold up+go 1
+hold right+go 2
+hold right 2
+wait 60
+hold right 2
+wait 2
+hold right 2
+wait 1
+hold right 1
+wait 2
+hold right 3
+wait 3
+hold right 3
+wait 3
+hold right 3
+wait 3
+hold right 4
+wait 21
+hold left 3
+wait 5
+hold left 1
+wait 1
+hold left 1
+wait 1
+hold left 1
+wait 2
+hold left 1
+wait 80
+hold right 2
+wait 3
+hold right 2
+hold down 2
+wait 3
+hold right 1
+hold right+down 1
+hold down 1
+wait 2
+hold right 1
+hold right+down 1
+hold down 1
+wait 2
+hold right 1
+hold right+down 1
+hold down 1
+wait 3
+hold right 1
+hold right+down 3
+wait 5
+hold right+down 3
+hold right 1
+wait 4
+hold right 3
+hold down 1
+wait 3
+hold down 1
+hold right+down 1
+hold right 2
+wait 3
+hold right 1
+hold right+down 2
+wait 78
+hold down 1
+wait 1
+hold down 2
+wait 3
+hold down 2
+wait 14
+hold up 1
+hold right+up 3
+hold right 1
+wait 5
+hold up 2
+hold right 2
+wait 4
+hold right 1
+hold up 1
+wait 2
+hold up 1
+wait 1
+hold up 1
+hold right 1
+wait 77
+hold go 1
+hold left+go 7
+hold go 4
+hold left+go 3
+hold go 4
+hold left+go 2
+hold go 3
+hold left+go 1
+hold go 1
+hold left+go 1
+hold go 11
+hold left+go 7
+hold go 20
+hold left+go 1
+hold go 1
+hold left+go 1
+hold go 2
+hold left+go 1
+hold go 2
+hold left+go 1
+hold go 17
+hold left+go 2
+hold go 2
+hold left+go 2
+hold go 1
+hold left+go 2
+hold go 3
+hold left+go 2
+hold left+up+go 2
+hold left+go 1
+hold go 2
+hold up+go 1
+hold go 1
+hold left+up+go 1
+hold left+go 2
+hold go 2
+hold left+up+go 2
+hold left+go 1
+hold go 3
+hold left+up+go 1
+hold left+go 3
+hold go 3
+hold left+go 2
+hold left+up+go 1
+hold up+go 1
+hold go 3
+hold left+go 1
+hold left+up+go 3
+hold left+go 1
+hold go 5
+hold left+up+go 4
+hold left+go 1
+hold go 10
+hold left+go 1
+hold go 3
+hold left+go 1
+hold go 6
+wait 16
+hold up 1
+hold left+up 6
+hold up 8
+wait 3
+hold down 11
+wait 31
+expect strikes = 1
+expect shields = 4
+expect chain = 0
+hold right+up 19
+hold up 2
+wait 3
+hold left+down 13
+hold down 2
+wait 50
+hold right 3
+wait 4
+hold right 3
+wait 3
+hold right 3
+wait 2
+hold right 1
+wait 1
+hold right 2
+wait 3
+hold right 4
+wait 1
+hold up 1
+wait 3
+hold right 1
+hold right+up 1
+hold right 3
+wait 5
+hold right+up 1
+hold right 4
+wait 5
+hold right+up 2
+hold right 3
+wait 3
+hold up 2
+wait 3
+hold up 3
+wait 3
+hold right 1
+hold right+up 3
+wait 3
+hold right 3
+wait 4
+hold up 1
+wait 22
+hold right 1
+wait 1
+hold right 1
+wait 2
+hold right 1
+wait 33
+hold right 2
+wait 2
+hold right 2
+wait 3
+hold right 1
+wait 1
+hold right 1
+wait 15
+hold down 2
+wait 2
+hold down 4
+wait 1
+hold left 4
+hold down 5
+wait 2
+hold down 7
+hold right+down 9
+hold right 3
+hold right+up 27
+hold right 1
+wait 5
+hold left 6
+wait 44
+hold go 9
+hold right+down+go 3
+hold right+go 1
+hold go 2
+hold right+go 1
+hold right+down+go 1
+hold down+go 1
+hold go 2
+hold right+down+go 3
+hold go 2
+hold right+go 1
+hold down+go 3
+hold go 4
+hold right+down+go 1
+hold down+go 4
+hold go 4
+hold right+go 1
+hold down+go 4
+hold go 6
+hold down+go 2
+hold go 8
+hold down+go 1
+hold go 4
+hold down+go 1
+hold go 4
+hold down+go 1
+hold go 4
+hold down+go 1
+hold go 25
+expect strikes = 1
+expect chain = 4
+expect shields = 5
+expect state = playing

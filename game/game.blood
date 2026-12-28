@@ -1,0 +1,120 @@
+namespace game
+
+const LEFT: u32 = 0
+const RIGHT: u32 = 1
+const UP: u32 = 2
+const DOWN: u32 = 3
+const GO: u32 = 4
+const RESTART: u32 = 5
+/// So many steps after the end a key is not yet a new flight: it was meant for the old one.
+const REST: u32 = 75
+/// How many places of the wing tips are remembered, for their trails.
+const PAST: u64 = 11
+
+pub struct Play {
+    // Keep the course fixed for practice. The seed scatters the dust and the far rocks.
+    seed: u64
+    detail: u32
+    flying: bool = false
+    /// Steps since the title came up or the flight began.
+    clock: u32 = 0
+    /// Steps since the end.
+    ended: u32 = 0
+    /// The shortest flight that was won, in steps; 0 for none yet.
+    best: u32 = 0
+    record: bool = false
+    flight: Flight = Flight {}
+    pose: Pose = Pose {}
+    before: Pose = Pose {}
+    /// The newest first.
+    tips: Vec<Tips>
+}
+
+impl kit.Game for Play {
+    fn about() -> kit.About {
+        kit.about("Slipstream")
+            .model("kestrel.glb").model("lock.glb").model("signal.glb")
+            .model("shale.glb").model("cinder.glb").model("giant.glb")
+            .model("breccia.glb").model("slate.glb").model("flint.glb")
+            .model("basalt.glb").model("schist.glb")
+            // it goes round without a seam; the file has a little more of itself at both ends
+            .loop_part("music", "music.mp3", 0.12, 55.384625)
+            .action("left", ["KeyA", "ArrowLeft"])
+            .action("right", ["KeyD", "ArrowRight"])
+            .action("up", ["KeyW", "ArrowUp"])
+            .action("down", ["KeyS", "ArrowDown"])
+            .action("go", ["Space", "Enter", "ShiftLeft"])
+            .action("restart", ["KeyR"])
+    }
+
+    fn meshes(_level: u32) -> Vec<kit.Mesh> { [hoop_mesh(k) for k in 0..HOOPS] }
+    fn start(seed: u64, level: u32) -> Self { Play { seed, detail: level, tips: [] } }
+
+    fn step(mut g: Self, i: kit.Input, mut s: kit.Sound) {
+        let over = g.flight.over()
+        let again = i.pressed(RESTART) && g.flying || i.pressed(GO) && (!g.flying || over && g.ended > REST)
+        if again {
+            let best = g.best
+            g = Play.start(g.seed, g.detail)
+            g.flying = true
+            g.best = best
+            // whatever was before is over: this is the first step of a new flight
+            over = false
+        }
+        g.clock += 1
+        g.before = g.pose
+        if g.flying && !over {
+            // the key that started the flight doesn't push yet
+            g.flight.fly(i.axis(LEFT, RIGHT), i.axis(DOWN, UP), i.holds(GO) && g.flight.ticks > 30)
+            if g.flight.won() && (g.best == 0 || g.flight.ticks < g.best) {
+                g.best = g.flight.ticks
+                g.record = true
+            }
+        } else if g.flying {
+            g.ended += 1
+            g.flight.glide()
+        }
+        g.pose.follow(g.flight, g.flying, g.flying && !over)
+        if again { g.before = g.pose }
+        let tips: Vec<Tips> = [g.pose.tips()]
+        for t in g.tips { if tips.len() < PAST { tips.push(t) } }
+        g.tips = tips
+        sounds(mut s, g, again)
+    }
+
+    fn state(g: Self) -> kit.State {
+        if !g.flying { .Menu } else if !g.flight.over() { .Playing } else if g.flight.won() { .Won } else { .Lost }
+    }
+
+    fn numbers(g: Self, mut n: kit.Numbers) {
+        n.place("ship", g.flight.at)
+        n.number("speed", g.flight.speed)
+        n.count("score", g.flight.score.to_i64())
+        n.count("passed", g.flight.passed.to_i64())
+        n.count("misses", g.flight.misses().to_i64())
+        n.count("strikes", g.flight.strikes.to_i64())
+        n.count("shields", g.flight.shields.to_i64())
+        n.count("chain", g.flight.chain.to_i64())
+        n.count("clean", g.flight.clean.to_i64())
+        n.number("boost", g.flight.boost)
+        n.number("time", g.flight.ticks.to_f32() * kit.STEP)
+    }
+
+    fn auto(g: Self) -> Option<kit.Moves> {
+        if !g.flying { return .Some(kit.Moves { held: kit.holding([GO]) }) }
+        let f = g.flight
+        if f.over() { return .Some(kit.Moves {}) }
+        // a little ahead in the stream, as far as it takes to get there
+        let d = stream(f.at.z - f.speed * 0.26).minus(f.at)
+        let held: u32 = 0
+        if d.x.abs() > 0.35 { held |= kit.holding([if d.x < 0.0 { LEFT } else { RIGHT }]) }
+        if d.y.abs() > 0.35 { held |= kit.holding([if d.y < 0.0 { DOWN } else { UP }]) }
+        if f.pushing || f.boost > 0.7 { held |= kit.holding([GO]) }
+        .Some(kit.Moves { held })
+    }
+
+    fn draw(g: Self, mut p: kit.Picture) {
+        race(mut p, g)
+        words(mut p.words, g)
+    }
+}

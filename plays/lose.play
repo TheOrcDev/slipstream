@@ -1,0 +1,14 @@
+# Hard to the right until the shields are gone, then again from the start.
+seed 7
+tap go
+until state = lost within 30s hold right
+expect shields = 0
+wait 60
+expect state = lost
+tap restart
+expect state = playing
+expect shields = 5
+expect score = 0
+expect passed = 0
+until score = 1 within 5s
+expect misses = 0

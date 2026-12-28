@@ -1,0 +1,308 @@
+/// What one sees of the flight. The rules are in flight.blood, the sky and the rocks in sky.blood.
+namespace game
+
+const ICE: u32 = 0x5CF5E4
+const AMBER: u32 = 0xFFB23A
+const RED: u32 = 0xFF5A38
+
+fn race(mut p: kit.Picture, g: Play) {
+    let f = g.flight
+    let pose = g.before.mix(g.pose, p.between)
+    // Time starts over with each flight, even though the host counts every step.
+    p.time = (g.clock.to_f32() - 1.0 + p.between).max(0.0) * kit.STEP
+    p.camera = pose.camera(p.time)
+    sky(mut p, g, pose)
+    gates(mut p, g, pose)
+    if g.flying && !f.over() { guide(mut p, g, pose) }
+    let lost = f.over() && !f.won()
+    let ended = (g.ended.to_f32() - 1.0 + p.between).max(0.0) * kit.STEP
+    if lost { wreck(mut p, g, pose.at, ended) } else { ship(mut p, g, pose, ended) }
+    // the last thing that happened
+    let age = if f.note == .Nothing { 9.0 } else { ((f.ticks - f.noted + g.ended).to_f32() - 1.0 + p.between).max(0.0) * kit.STEP }
+    if !lost { felt(mut p, g, pose, age) }
+    p.exposure = 1.0 + pose.kick * 0.10 - pose.jolt * 0.12
+}
+
+/// The gates still ahead: the next one asks (amber) or welcomes (ice), the others wait.
+fn gates(mut p: kit.Picture, g: Play, pose: Pose) {
+    let f = g.flight
+    for k in 0..GATES {
+        let target = gate(k)
+        if target.z > p.camera.at.z + 1.0 || target.z < pose.at.z - 330.0 { continue }
+        let far = pose.at.z - target.z
+        let next = k == f.passed
+        let lit = f.passed > k && f.hit(k)
+        let hue = if next { if aligned(pose.at, target) { ICE } else { AMBER } } else if lit { ICE } else if k < f.passed { RED } else if k == GATES - 1 { 0xFFE0A0 } else { 0x6E8CF0 }
+        // they turn faster the nearer they are to being flown through
+        let turn = kit.turn_about(kit.AHEAD, 0.30 * p.time * (if k % 2 == 0 { 1.0f32 } else { -1.0f32 }) + k.to_f32() * 0.6)
+        // farther gates fade in
+        let there = ((330.0 - far) / 60.0).clamp(0.0, 1.0)
+        if far > 150.0 {
+            p.ring(target, turn, 2.55 * GATE_SIZE, 0.20, kit.rgb(hue), (if next { 4.0 } else { 1.0 }) * there * there)
+            continue
+        }
+        let size = kit.vec3(GATE_SIZE, GATE_SIZE, GATE_SIZE)
+        p.add(kit.Thing { shape: .Model(1), at: target, turn, size })
+        p.add(kit.Thing { shape: .Model(2), at: target, turn, size, color: kit.rgb(hue), glow: if next || lit { 0.75 } else { -0.72 }, casts: false })
+    }
+}
+
+/// The stream itself: light that runs ahead through the gates and round the rocks. It shows the way.
+fn guide(mut p: kit.Picture, g: Play, pose: Pose) {
+    let count = if g.detail == 0 { 14u32 } else { 30u32 }
+    let step: f32 = 4.4
+    // it runs on ahead, a little faster than the ship
+    let flow = std.f32.rem_euclid(p.time * 16.0 - pose.at.z, step)
+    let color = kit.rgb(0x54C8FF)
+    for k in 0..count {
+        let far = 10.0 + k.to_f32() * step - flow + step
+        let z = pose.at.z - far
+        if z < gate(GATES - 1).z { break }
+        let middle = stream(z)
+        let share = far / (10.0 + count.to_f32() * step)
+        let fade = smooth((far - 10.0) / 14.0) * (1.0 - share * share) * pose.chase
+        for s in 0..2u32 {
+            let a = z * 0.11 + s.to_f32() * std.f32.PI
+            let at = middle.plus(kit.vec3(a.cos(), a.sin(), 0.0).times(0.85))
+            let b = (z + 1.5) * 0.11 + s.to_f32() * std.f32.PI
+            let tail = stream(z + 1.5).plus(kit.vec3(b.cos(), b.sin(), 0.0).times(0.85))
+            p.sprite(kit.Sprite { look: .Spark, at, tail, size: 0.19, color, bright: 3.6, fade })
+        }
+    }
+}
+
+fn ship(mut p: kit.Picture, g: Play, pose: Pose, ended: f32) {
+    let f = g.flight
+    // whoever has won rolls once
+    let turn = if f.won() { kit.turn_about(kit.AHEAD, smooth((ended - 0.1) / 1.1) * std.f32.TAU).then(pose.turn()) } else { pose.turn() }
+    let hover = kit.UP.times((p.time * 1.7).sin() * 0.05 * (1.0 - pose.chase))
+    let at = pose.at.plus(hover)
+    p.add(kit.Thing { shape: .Model(0), at, turn, glow: 0.25 + pose.power * 0.55 })
+    let back = turn.apply(kit.vec3(0.0, 0.0, 1.0))
+    // what the engines throw out stays behind when the ship slips aside
+    // but never up into the eye when it dives
+    let drag = kit.vec3(f.velocity.x * -0.028, f.velocity.y * (if f.velocity.y > 0.0 { -0.028 } else { -0.004 }), 0.0).times(pose.chase)
+    for s in [-1.0f32, 1.0] {
+        let nozzle = at.plus(turn.apply(kit.vec3(s * 0.46, 0.05, 0.72)))
+        let way = back.plus(drag)
+        plume(mut p, g, nozzle, way, pose.power, s)
+        if g.detail > 0 && pose.power > 1.15 {
+            p.stream(g.seed, if s < 0.0 { "port" } else { "starboard" }, nozzle, kit.Burst {
+                count: 14, size: 0.035, color: kit.rgb(0xBFE4FF), falls: 0.0, speed: 17.0, bright: 5.0 * (pose.power - 1.0), way, spread: 0.10, life: 0.26 })
+        }
+    }
+    // the moment the push begins: a ring and a flash out of both engines
+    let since = (f.ticks - f.lit).to_f32() * kit.STEP + (p.between - 1.0) * kit.STEP
+    if f.lit > 0 && since >= 0.0 && since < 0.26 && !f.over() {
+        let k = since / 0.26
+        for s in [-1.0f32, 1.0] {
+            let nozzle = at.plus(turn.apply(kit.vec3(s * 0.46, 0.05, 0.80 + k * 1.9)))
+            hoop(mut p, nozzle, turn, 0.18 + k * 0.52, 1.0 - k * 0.55, 0x9FD4FF, 5.0 * (1.0 - k * 0.7))
+            p.sprite(kit.Sprite { at: nozzle, tail: nozzle, size: 0.6 + k * 0.7, color: kit.rgb(0xA8D0FF), bright: 3.0 * (1.0 - k) * (1.0 - k) })
+        }
+    }
+    // the last shield is gone thin: one engine coughs
+    if f.shields == 1 && !f.over() && g.flying {
+        let hole = at.plus(turn.apply(kit.vec3(0.34, 0.16, 0.45)))
+        p.stream(g.seed, "leak", hole, kit.Burst { count: 12, size: 0.05, color: kit.rgb(0xFF9A3C), falls: 0.0, speed: 7.0, bright: 6.0, way: back.plus(kit.UP.times(0.3)), spread: 0.32, life: 0.35 })
+        p.stream(g.seed, "smoke", hole, kit.Burst { look: .Smoke, count: 12, size: 0.16, color: kit.rgb(0x5A5560), falls: 0.0, speed: 8.0, bright: 1.0, way: back.plus(kit.UP.times(0.2)), spread: 0.12, life: 0.5 })
+    }
+    ribbons(mut p, g, pose, turn)
+}
+
+/// A white throat, bright knots in it, and a cooler wake that widens and thins out. Longer and hotter under push.
+fn plume(mut p: kit.Picture, g: Play, nozzle: kit.Vec3, way: kit.Vec3, power: f32, s: f32) {
+    let steps = if g.detail > 0 { 22u32 } else { 17u32 }
+    let flicker = 1.0 + 0.05 * (p.time * 61.0 + s).sin() + 0.03 * (p.time * 97.0 + s * 2.0).sin()
+    let reach = (0.55 + 1.15 * power) * flicker
+    let push = (power - 1.0).clamp(0.0, 1.0)
+    let hot = kit.rgb(0xD8FFFF)
+    let cool = kit.rgb(0x2F74FF).mix(kit.rgb(0x7A5CFF), push * 0.7)
+    for k in 0..steps {
+        let t = k.to_f32() / steps.to_f32()
+        let fade = (1.0 - t) * (1.0 - t)
+        let at = nozzle.plus(way.times(t * reach))
+        p.sprite(kit.Sprite { at, tail: at, color: hot.mix(cool, (t * 2.4).min(1.0)), bright: (44.0 + 34.0 * power) / steps.to_f32(),
+            size: 0.20 + t * (0.10 + 0.08 * push), fade })
+    }
+    // the throat: narrow, white, drawn as one stroke
+    let end = nozzle.plus(way.times(reach * 0.42))
+    p.sprite(kit.Sprite { look: .Spark, at: nozzle, tail: end, size: 0.105, color: kit.rgb(0xF2FFFF), bright: 5.0 + 6.0 * power, fade: 0.9 })
+    // knots of pressure
+    if g.detail > 0 {
+        for k in 1..5u32 {
+            let t = k.to_f32() * 0.155
+            let at = nozzle.plus(way.times(t * reach))
+            p.sprite(kit.Sprite { at, tail: at, size: 0.15 - 0.018 * k.to_f32(), color: kit.rgb(0xE8FFFF), bright: 7.0 * (0.35 + push), fade: 1.0 - t })
+        }
+    }
+    // and the air round it
+    p.sprite(kit.Sprite { at: nozzle.plus(way.times(0.12)), tail: nozzle.plus(way.times(0.12)), size: 0.72 + 0.3 * push, color: kit.rgb(0x3F9BFF), bright: 0.8 + push, fade: 1.0 })
+}
+
+/// Thin ribbons off the wing tips in a turn and under push.
+fn ribbons(mut p: kit.Picture, g: Play, pose: Pose, turn: kit.Turn) {
+    let tint = kit.rgb(0x9AD8FF)
+    let from = Tips { left: pose.at.plus(turn.apply(kit.vec3(-1.17, 0.02, 0.62))), right: pose.at.plus(turn.apply(kit.vec3(1.17, 0.02, 0.62))), much: pose.tips().much }
+    let last = from
+    // the newest place may lie ahead of what is drawn between two steps
+    for i in 1..g.tips.len() {
+        let t = g.tips[i]
+        let k = 1.0 - i.to_f32() / PAST.to_f32()
+        // thinner and fainter the longer ago, and gone before it reaches the eye
+        let fade = t.much * k * k * smooth((p.camera.at.z - t.left.z - 1.7) / 2.8) * 0.8
+        let size = 0.012 + 0.030 * k
+        if fade > 0.01 {
+            p.sprite(kit.Sprite { look: .Spark, at: last.left, tail: t.left, size, color: tint, bright: 2.8, fade })
+            p.sprite(kit.Sprite { look: .Spark, at: last.right, tail: t.right, size, color: tint, bright: 2.8, fade })
+        }
+        last = t
+    }
+}
+
+/// What a gate, a miss and a blow look like for a moment. All of it flies along with the ship, or it would be gone in a
+/// tenth of a second.
+fn felt(mut p: kit.Picture, g: Play, pose: Pose, age: f32) {
+    let f = g.flight
+    if age > 1.2 { return }
+    let few = g.detail == 0
+    match f.note {
+        .Nothing => {}
+        .Through => { wave(mut p, pose, age, 0.42, ICE, few) ; sparkle(mut p, g, pose, age, ICE, if few { 18 } else { 40 }) }
+        .Clean => {
+            wave(mut p, pose, age, 0.42, ICE, few)
+            wave(mut p, pose, age - 0.09, 0.50, 0xFFF0C0, few)
+            sparkle(mut p, g, pose, age, 0xBFFFF2, if few { 24 } else { 64 })
+        }
+        .Close => {
+            wave(mut p, pose, age, 0.30, AMBER, few)
+            sparkle(mut p, g, pose, age, 0xFFD9A0, if few { 14 } else { 34 })
+            p.lamp(pose.at.plus(kit.vec3(0.0, 0.9, 0.4)), kit.rgb(AMBER), 5.0, (1.0 - age * 3.0).max(0.0) * 3.0)
+        }
+        .Missed => {
+            let k = (1.0 - age * 2.2).max(0.0)
+            p.lamp(pose.at.plus(kit.vec3(0.0, 1.3, 0.6)), kit.rgb(RED), 4.5, k * 5.0)
+            wave(mut p, pose, age, 0.40, RED, few)
+        }
+        .Struck => {
+            let k = (1.0 - age * 2.0).max(0.0)
+            p.lamp(pose.at.plus(kit.vec3(0.0, 1.2, 0.8)), kit.rgb(0xFF8A3A), 6.0, k * 9.0)
+            p.burst(g.seed, "blow", pose.at, age + 0.03, kit.Burst { count: if few { 40 } else { 110 }, color: kit.rgb(0xFFA24A), falls: 0.0, speed: 9.0, bright: 9.0, size: 0.06, life: 0.75, way: kit.vec3(0.0, 0.3, 1.0), spread: 0.75 })
+            p.burst(g.seed, "grit", pose.at, age, kit.Burst { look: .Smoke, count: if few { 6 } else { 16 }, color: kit.rgb(0x8A7C70), falls: 0.0, speed: 7.0, bright: 1.0, size: 0.5, life: 0.7, way: kit.vec3(0.0, 0.2, 1.0), spread: 0.6 })
+            shards(mut p, g, pose, age, if few { 10 } else { 34 })
+            // the shield shows itself where it held
+            let bright = (1.0 - age * 3.0).max(0.0)
+            if bright > 0.0 { hoop(mut p, pose.at, pose.turn(), 1.55 + age * 0.8, bright, 0x7FD0FF, 4.0) }
+        }
+    }
+}
+
+/// A ring of light that runs outwards round the ship and past the camera.
+fn wave(mut p: kit.Picture, pose: Pose, age: f32, life: f32, hue: u32, few: bool) {
+    if age < 0.0 || age >= life { return }
+    let k = age / life
+    let out = 1.0 - (1.0 - k) * (1.0 - k)
+    let middle = kit.vec3(pose.at.x, pose.at.y, pose.at.z - 1.2 + k * 3.4)
+    hoop(mut p, middle, kit.Turn {}, 1.7 + out * 4.2, 1.0 - k, hue, if few { 4.0 } else { 6.5 })
+}
+/// How many rings of light there are, from thick to as thin as a thread.
+const HOOPS: u32 = 10
+
+/// A ring of one metre radius, square to the way ahead. `thin` 0 is the thickest.
+fn hoop_mesh(thin: u32) -> kit.Mesh {
+    let m = kit.Mesh.new()
+    let left = 1.0 - thin.to_f32() / HOOPS.to_f32()
+    let thick = 0.011 * left * left
+    let (around, sides) = (96u32, 6u32)
+    for i in 0..around {
+        let a = i.to_f32() * std.f32.TAU / around.to_f32()
+        for k in 0..sides {
+            let b = k.to_f32() * std.f32.TAU / sides.to_f32()
+            let out = kit.vec3(a.cos() * b.cos(), a.sin() * b.cos(), b.sin())
+            let _ = m.corner(kit.vec3(a.cos(), a.sin(), 0.0).plus(out.times(thick)), out)
+        }
+    }
+    for i in 0..around {
+        for k in 0..sides {
+            let (here, next) = (i * sides, (i + 1) % around * sides)
+            let (low, high) = (k, (k + 1) % sides)
+            m.join(here + low, next + low, next + high)
+            m.join(here + low, next + high, here + high)
+        }
+    }
+    m
+}
+/// `left`: 1 thick and bright, 0 gone.
+fn hoop(mut p: kit.Picture, middle: kit.Vec3, turn: kit.Turn, radius: f32, left: f32, hue: u32, bright: f32) {
+    let k = left.clamp(0.0, 1.0)
+    if k <= 0.02 { return }
+    let thin = std.num.min(((1.0 - k) * HOOPS.to_f32()).to_u32(), HOOPS - 1)
+    // and soft light round it, that melts into the dark
+    let dots = 44u32
+    for i in 0..dots {
+        let a = i.to_f32() * std.f32.TAU / dots.to_f32()
+        let at = middle.plus(turn.apply(kit.vec3(a.cos() * radius, a.sin() * radius, 0.0)))
+        p.sprite(kit.Sprite { at, tail: at, size: radius * 0.24, color: kit.rgb(hue), bright: 0.034 * bright, fade: k * k })
+    }
+    p.add(kit.Thing { shape: .Own(thin), at: middle, turn, size: kit.vec3(radius, radius, radius), color: kit.rgb(hue), glow: bright * (0.35 + 0.65 * k), casts: false })
+}
+fn sparkle(mut p: kit.Picture, g: Play, pose: Pose, age: f32, hue: u32, count: u32) {
+    p.burst(g.seed ^ g.flight.passed.to_u64(), "sparkle", pose.at.plus(kit.vec3(0.0, 0.1, -0.4)), age + 0.05, kit.Burst {
+        color: kit.rgb(hue), falls: 0.0, speed: 9.5, count, bright: 6.0, size: 0.042, life: 0.62, way: kit.vec3(0.0, 0.0, 1.0), spread: 0.72 })
+}
+
+/// The rock that was struck, in pieces. They keep half of the ship's speed, so one sees them a while.
+fn shards(mut p: kit.Picture, g: Play, pose: Pose, age: f32, count: u32) {
+    let r = kit.dice(g.seed, "shards")
+    let middle = pose.at.plus(kit.vec3(0.0, 0.0, -1.6 + 11.0 * age * age))
+    for k in 0..count {
+        let way = kit.vec3(r.range_f32(-1.0, 1.0), r.range_f32(-0.9, 1.0), r.range_f32(-1.2, 0.2)).unit_or(kit.UP)
+        let (quick, big, spin) = (r.range_f32(0.25, 1.0), r.unit_f32(), r.range_f32(2.0, 8.0))
+        let size = (0.10 + 0.46 * big * big) * smooth((1.15 - age) * 2.5)
+        if size <= 0.01 { continue }
+        let gone = way.times(1.1 + quick * 11.0 * age)
+        p.add(kit.Thing { shape: .Model(9 + k % 2), at: middle.plus(gone), size: kit.vec3(size, size, size), casts: false,
+            turn: kit.turn_about(way.cross(kit.UP).unit_or(kit.RIGHT), quick * 6.0 + age * spin) })
+    }
+}
+
+/// Plates of the hull, in its own colours. They spin away and grow dark.
+fn plates(mut p: kit.Picture, g: Play, at: kit.Vec3, age: f32, count: u32) {
+    let r = kit.dice(g.seed, "plates")
+    for k in 0..count {
+        let way = kit.vec3(r.range_f32(-1.0, 1.0), r.range_f32(-0.8, 1.0), r.range_f32(-1.6, 0.25)).unit_or(kit.UP)
+        let (quick, spin, first) = (r.range_f32(0.25, 1.0), r.range_f32(2.0, 9.0), r.range_f32(0.0, std.f32.TAU))
+        let size = kit.vec3(r.range_f32(0.10, 0.42), r.range_f32(0.018, 0.045), r.range_f32(0.07, 0.26))
+        let hull = match k % 4 { 0 => 0xC43A26u32, 1 => 0xCFC8B8u32, 2 => 0x3A3F4Au32, _ => 0x8E8A86u32 }
+        // fast at first, then the smoke holds them back
+        let gone = quick * 7.5 * (1.0 - 1.0 / (1.0 + age * 1.6))
+        p.add(kit.Thing { shape: .Box, at: at.plus(way.times(gone)), size, casts: false, stuff: .Metal, metal: 0.7, rough: 0.42,
+            turn: kit.turn_about(way.cross(kit.UP).unit_or(kit.RIGHT), first + age * spin).then(kit.turn_about(kit.AHEAD, first)), color: kit.rgb(hull).mix(kit.rgb(0x15161C), (age * 0.8).min(0.55)) })
+        // some still burn, and draw a thread behind them
+        if k % 3 == 0 && age < 2.4 {
+            let was = quick * 7.5 * (1.0 - 1.0 / (1.0 + (age - 0.10).max(0.0) * 1.6))
+            p.sprite(kit.Sprite { look: .Spark, at: at.plus(way.times(gone)), tail: at.plus(way.times(was)), size: 0.07, color: kit.rgb(0xFF8A36), bright: 7.0, fade: (1.0 - age / 2.4) })
+        }
+    }
+}
+
+/// The ship's end: a flash, fire in layers that turns to smoke, and pieces that keep on burning.
+fn wreck(mut p: kit.Picture, g: Play, at: kit.Vec3, age: f32) {
+    let few = g.detail == 0
+    let flash = (1.0 - age * 4.5).max(0.0)
+    if flash > 0.0 {
+        p.sprite(kit.Sprite { at, tail: at, size: 3.0 + age * 16.0, color: kit.rgb(0xFFE2B0), bright: flash * flash * 16.0 })
+        hoop(mut p, at, kit.turn_about(kit.RIGHT, 1.1), 1.0 + age * 26.0, flash, 0xFFD9A0, 5.0)
+    }
+    p.lamp(at, kit.rgb(0xFF9040), 26.0, (1.0 - age * 0.45).max(0.0) * 12.0)
+    // away from the eye, or the nearest would fill the picture
+    let away = kit.vec3(0.0, 0.15, -1.0)
+    p.burst(g.seed, "soot", at, age, kit.Burst { look: .Smoke, count: if few { 14 } else { 54 }, color: kit.rgb(0x3E3A40), falls: 0.0, speed: 4.2, bright: 1.0, size: 0.62, life: 2.6, way: away, spread: 0.8 })
+    p.burst(g.seed, "ember", at, age, kit.Burst { look: .Dust, count: if few { 24 } else { 90 }, color: kit.rgb(0xF0701E), falls: 0.0, speed: 4.6, bright: 1.9, size: 0.66, life: 0.95, way: away, spread: 0.85 })
+    p.burst(g.seed, "fire", at, age, kit.Burst { look: .Dust, count: if few { 18 } else { 80 }, color: kit.rgb(0xFFA62E), falls: 0.0, speed: 3.6, bright: 3.4, size: 0.36, life: 0.62, way: away, spread: 0.9 })
+    p.burst(g.seed, "heart", at, age, kit.Burst { look: .Dust, count: if few { 8 } else { 26 }, color: kit.rgb(0xFFF0C8), falls: 0.0, speed: 2.2, bright: 6.0, size: 0.30, life: 0.36, way: away, spread: 0.9 })
+    p.burst(g.seed, "sparks", at, age, kit.Burst { count: if few { 50 } else { 170 }, color: kit.rgb(0xFFC070), falls: 0.0, speed: 13.0, bright: 8.0, size: 0.034, life: 1.7, way: away, spread: 0.8 })
+    plates(mut p, g, at, age, if few { 12 } else { 34 })
+    // what is left glows on for a while
+    p.stream(g.seed, "embers", at, kit.Burst { count: if few { 10 } else { 26 }, color: kit.rgb(0xFF8A40), falls: 0.0, speed: 1.6, bright: 4.0 * (1.0 - (age - 3.0) * 0.1).clamp(0.3, 1.0), size: 0.05, life: 2.4 })
+}

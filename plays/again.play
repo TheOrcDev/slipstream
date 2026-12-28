@@ -1,0 +1,569 @@
+# Loses, starts again and wins: the second flight is the same as a first one, to the last digit.
+seed 7
+level medium
+tap go
+until state = lost within 40s hold right
+wait 120
+expect state = lost
+hold go 1
+wait 231
+hold left 2
+wait 13
+hold right 4
+wait 4
+hold right 4
+wait 5
+hold right 3
+wait 4
+hold right 2
+wait 2
+hold right 2
+wait 4
+hold right 1
+wait 1
+hold right 1
+wait 1
+hold right 1
+wait 2
+hold right 1
+wait 80
+hold go 13
+hold left+go 3
+hold go 96
+hold right+go 3
+hold go 3
+hold right+go 2
+hold right+up+go 1
+hold up+go 1
+hold go 2
+hold right+go 2
+hold go 2
+hold right+up+go 2
+hold right+go 1
+hold go 3
+hold right+go 1
+hold right+up+go 2
+hold right+go 1
+hold go 4
+hold up+go 1
+hold right+up+go 2
+hold up+go 1
+hold go 3
+hold right+go 3
+hold go 1
+hold up+go 1
+hold go 2
+hold up+go 1
+hold right+go 2
+hold right 2
+wait 60
+hold right 2
+wait 2
+hold right 2
+wait 1
+hold right 1
+wait 2
+hold right 3
+wait 3
+hold right 3
+wait 3
+hold right 3
+wait 3
+hold right 4
+wait 21
+hold left 3
+wait 5
+hold left 1
+wait 1
+hold left 1
+wait 1
+hold left 1
+wait 2
+hold left 1
+wait 80
+hold right 2
+wait 3
+hold right 2
+hold down 2
+wait 3
+hold right 1
+hold right+down 1
+hold down 1
+wait 2
+hold right 1
+hold right+down 1
+hold down 1
+wait 2
+hold right 1
+hold right+down 1
+hold down 1
+wait 3
+hold right 1
+hold right+down 3
+wait 5
+hold right+down 3
+hold right 1
+wait 4
+hold right 3
+hold down 1
+wait 3
+hold down 1
+hold right+down 1
+hold right 2
+wait 3
+hold right 1
+hold right+down 2
+wait 78
+hold down 1
+wait 1
+hold down 2
+wait 3
+hold down 2
+wait 14
+hold up 1
+hold right+up 3
+hold right 1
+wait 5
+hold up 2
+hold right 2
+wait 4
+hold right 1
+hold up 1
+wait 2
+hold up 1
+wait 1
+hold up 1
+hold right 1
+wait 77
+hold go 1
+hold left+go 7
+hold go 4
+hold left+go 3
+hold go 4
+hold left+go 2
+hold go 3
+hold left+go 1
+hold go 1
+hold left+go 1
+hold go 11
+hold left+go 7
+hold go 20
+hold left+go 1
+hold go 1
+hold left+go 1
+hold go 2
+hold left+go 1
+hold go 2
+hold left+go 1
+hold go 17
+hold left+go 2
+hold go 2
+hold left+go 2
+hold go 1
+hold left+go 2
+hold go 3
+hold left+go 2
+hold left+up+go 2
+hold left+go 1
+hold go 2
+hold up+go 1
+hold go 1
+hold left+up+go 1
+hold left+go 2
+hold go 2
+hold left+up+go 2
+hold left+go 1
+hold go 3
+hold left+up+go 1
+hold left+go 3
+hold go 3
+hold left+go 2
+hold left+up+go 1
+hold up+go 1
+hold go 3
+hold left+go 1
+hold left+up+go 3
+hold left+go 1
+hold go 5
+hold left+up+go 4
+hold left+go 1
+hold go 10
+hold left+go 1
+hold go 3
+hold left+go 1
+hold go 6
+wait 16
+hold up 1
+wait 20
+hold down 1
+hold right+down 6
+hold right 2
+wait 4
+hold right 8
+hold right+up 1
+hold up 1
+hold right+up 3
+hold up 7
+hold left+up 22
+hold left 4
+hold down 5
+hold right+down 5
+hold right 5
+wait 34
+hold right 3
+wait 3
+hold right 4
+wait 4
+hold right 4
+wait 3
+hold right 3
+hold up 1
+wait 3
+hold right 1
+hold right+up 1
+hold right 2
+wait 3
+hold right 3
+hold up 1
+wait 3
+hold right 3
+hold right+up 1
+wait 2
+hold up 2
+wait 3
+hold up 3
+wait 2
+hold right 2
+hold right+up 1
+wait 2
+hold right+up 2
+hold right 2
+wait 3
+hold right 3
+wait 4
+hold right 1
+wait 2
+hold right 2
+wait 4
+hold right 2
+wait 3
+hold right 2
+wait 28
+hold right 2
+wait 2
+hold right 2
+wait 4
+hold right 1
+wait 11
+hold down 3
+wait 3
+hold down 2
+hold left+down 6
+hold down 8
+hold right+down 10
+hold right 2
+hold right+up 29
+wait 7
+hold left 1
+wait 32
+hold go 4
+hold down+go 2
+hold go 1
+hold right+go 1
+hold right+down+go 1
+hold right+go 2
+hold down+go 1
+hold go 2
+hold down+go 1
+hold right+down+go 2
+hold right+go 1
+hold go 2
+hold down+go 2
+hold right+down+go 1
+hold right+go 1
+hold go 2
+hold down+go 3
+hold go 3
+hold down+go 3
+hold go 4
+hold down+go 4
+hold go 2
+hold right+go 2
+hold go 10
+hold down+go 1
+hold go 1
+hold down+go 1
+hold go 2
+hold down+go 1
+hold go 2
+hold down+go 1
+hold go 21
+hold down+go 1
+hold go 12
+hold up+go 6
+hold left+up+go 8
+hold left+go 1
+hold left+down+go 20
+hold down+go 3
+hold right+down+go 10
+hold down+go 5
+hold left+down+go 1
+hold left+go 4
+hold go 1
+hold up+go 9
+hold go 7
+hold left+go 5
+hold go 3
+hold left+go 3
+hold go 2
+hold left+down+go 2
+hold left+go 3
+hold go 5
+hold left+go 6
+hold go 5
+hold up+go 2
+hold go 2
+hold left+go 2
+hold go 2
+hold left+go 2
+hold go 3
+hold left+go 1
+wait 1
+hold left 1
+wait 3
+hold left 1
+wait 1
+hold left 1
+wait 2
+hold left 2
+wait 6
+hold left 1
+wait 2
+hold left 1
+wait 26
+hold left 1
+wait 1
+hold left 1
+wait 1
+hold left 1
+wait 15
+hold right 4
+hold right+up 4
+hold right 1
+hold right+up 1
+hold up 11
+hold left+up 13
+hold left 3
+hold left+down 18
+hold left 3
+wait 5
+hold right 5
+wait 34
+hold right 3
+wait 2
+hold right 1
+wait 1
+hold right 3
+wait 2
+hold up 1
+wait 1
+hold right 1
+hold right+up 1
+hold right 2
+wait 3
+hold up 1
+hold right 3
+wait 2
+hold up 1
+hold right 2
+wait 2
+hold right 1
+hold right+up 1
+hold right 1
+wait 2
+hold up 1
+hold right 2
+wait 2
+hold right 2
+hold up 3
+wait 3
+hold up 1
+hold right+up 2
+hold right 2
+wait 2
+hold right 1
+wait 1
+hold right 2
+wait 2
+hold right 1
+hold right+up 1
+wait 1
+hold right 1
+wait 5
+hold right 1
+wait 2
+hold right 1
+wait 2
+hold right 1
+wait 1
+hold right 1
+wait 2
+hold right 1
+wait 1
+hold right 1
+wait 3
+hold right 1
+wait 2
+hold right 1
+wait 4
+hold right 1
+wait 17
+hold right 2
+wait 2
+hold right 3
+wait 4
+hold right 3
+wait 21
+hold down 9
+wait 3
+hold down 1
+hold right+down 6
+hold right 1
+hold right+up 35
+hold up 2
+wait 34
+hold go 2
+hold left+go 4
+hold go 3
+hold left+go 4
+hold go 3
+hold left+go 1
+hold left+up+go 3
+hold left+go 2
+hold go 4
+hold left+go 2
+hold left+up+go 2
+hold left+go 1
+hold go 2
+hold up+go 3
+hold go 3
+hold up+go 3
+hold go 4
+hold up+go 1
+hold left+up+go 2
+hold left+go 7
+hold go 8
+hold left+go 3
+hold go 15
+hold left+go 4
+hold go 15
+hold down+go 2
+hold right+go 2
+hold right+down+go 7
+hold down+go 1
+hold left+down+go 10
+hold left+go 3
+hold left+up+go 12
+hold left+go 25
+hold go 4
+hold right+go 2
+hold right+down+go 5
+hold right+go 5
+hold right+down+go 2
+hold down+go 2
+hold go 4
+hold down+go 4
+hold go 4
+hold down+go 2
+hold right+down+go 4
+hold go 7
+hold down+go 7
+hold go 5
+hold right+go 1
+hold right+down+go 2
+hold right+down 4
+hold right 1
+wait 39
+hold right 3
+wait 4
+hold right 2
+wait 2
+hold right 2
+wait 14
+hold up 9
+wait 2
+hold up 3
+hold right+up 7
+hold right 1
+hold right+down 34
+wait 43
+hold up 3
+wait 3
+hold right+up 3
+hold up 1
+wait 3
+hold up 2
+hold right+up 1
+hold right 1
+wait 2
+hold up 1
+hold right+up 1
+hold right 1
+wait 1
+hold up 1
+wait 1
+hold up 1
+wait 1
+hold up 1
+hold right 2
+wait 1
+hold up 2
+wait 2
+hold right 1
+hold right+up 2
+hold right 1
+wait 3
+hold up 2
+hold right+up 1
+hold right 1
+wait 2
+hold right 1
+wait 1
+hold right+up 1
+hold up 3
+wait 1
+hold right 1
+wait 2
+hold right 1
+hold up 3
+wait 4
+hold right+up 2
+hold up 3
+wait 11
+hold up 1
+wait 4
+hold up 1
+wait 31
+hold go 15
+hold right+go 1
+hold right+down+go 7
+hold down+go 1
+hold left+down+go 8
+hold left+go 3
+hold left+up+go 15
+hold left+go 10
+hold left+down+go 3
+hold left+go 8
+hold go 7
+hold right+go 2
+hold go 10
+expect state = won
+expect score = 24
+expect misses = 0
+expect strikes = 0
+expect time = 46.75
+expect ship.x = -0.0571
+expect ship.y = -0.0466
+expect ship.z = -2236.3843
+expect boost = 0.5031
+expect clean = 24

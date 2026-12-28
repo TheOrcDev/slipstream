@@ -1,0 +1,65 @@
+/// What is heard, and how loud. Asked for once a step, after everything has moved; nothing in here changes the flight.
+namespace game
+
+/// So many steps after the end its tune begins: the last gate or the last blow is heard first.
+const WIN_AFTER: u32 = 12
+const LOSE_AFTER: u32 = 24
+
+/// So many steps after its gate a shield that comes back is heard.
+const MEND_AFTER: u32 = 8
+
+/// The music, the only sound of the game's own.
+const MUSIC: u32 = 0
+
+/// `began`: the first step of a flight.
+fn sounds(mut s: kit.Sound, g: Play, began: bool) {
+    let f = g.flight
+    // quietly under everything, and never let go: one piece from the title through every flight
+    s.hold(.Own(MUSIC), kit.How { loud: 0.2 })
+    let pushes = f.pushing && !f.over()
+    // On the title the engine only hums. So the page has its sounds ready before the first flight, and M works there already.
+    // After the finish it dies away with the speed, and a wreck has none.
+    let loud = if !g.flying { 0.1 } else if f.shields == 0 { 0.0 } else { (if pushes { 0.40 } else { 0.26 }) * (f.speed / CRUISE).min(1.0) }
+    if loud > 0.01 { s.hold(.Engine, kit.How { loud, pitch: (0.8 + (f.speed - CRUISE) / 60.0).max(0.6) }) }
+    if pushes { s.hold(.Wind, kit.How { loud: 0.16, pitch: 1.2 }) }
+    if !g.flying { return }
+    if began { s.play(.Click, kit.How { loud: 0.4 }) }
+    if g.ended == 0 { happened(mut s, f) }
+    if f.won() && g.ended == WIN_AFTER { s.play(.Win, kit.How { loud: 0.8 }) }
+    if !f.won() && g.ended == LOSE_AFTER { s.play(.Lose, kit.How { loud: 0.75 }) }
+}
+
+/// What has happened in this very step.
+priv fn happened(mut s: kit.Sound, f: Flight) {
+    if f.lit > 0 && f.lit == f.ticks { s.play(.Boost, kit.How { loud: 0.6 }) }
+    let through = f.note == .Through || f.note == .Clean
+    if through && f.mended && f.ticks == f.noted + MEND_AFTER {
+        // a second note over the gate's own
+        s.play(.Pass, kit.How { loud: 0.5, pitch: if f.note == .Clean && climb(f.chain) == 2.0 { 1.5 } else { 2.0 } })
+    }
+    if f.noted != f.ticks { return }
+    match f.note {
+        .Nothing => {}
+        .Through => s.play(.Pass, kit.How { loud: 0.55 })
+        .Clean => s.play(.Pass, kit.How { loud: 0.65, pitch: climb(f.chain) })
+        // it costs a shield, but nothing was touched
+        .Missed => s.play(.Hit, kit.How { loud: 0.45, pitch: 0.7 })
+        .Struck => {
+            s.play(.Hit, kit.How { loud: 0.9 })
+            s.play(.Break, kit.How { loud: 0.55, at: .Some(beside(f.at)), reach: 200.0 })
+        }
+        .Close => s.play(.Near, kit.How { loud: 0.6, at: .Some(beside(f.at)), reach: 200.0 })
+    }
+}
+
+/// Gates in a row climb a scale of five notes to the octave. From there on every fourth one has its top note.
+fn climb(chain: u32) -> f32 {
+    match chain { 0 | 1 => 1.0, 2 => 1.125, 3 => 1.25, 4 => 1.5, 5 => 1.6667, 6 => 2.0, _ => if chain % 4 == 0 { 2.0 } else { 1.5 } }
+}
+
+/// The rock that is nearest along the way: the one that was just met.
+priv fn beside(at: kit.Vec3) -> kit.Vec3 {
+    let best = rock(0).at
+    for i in 1..ROCKS { let r = rock(i).at ; if (r.z - at.z).abs() < (best.z - at.z).abs() { best = r } }
+    best
+}

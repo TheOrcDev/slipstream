@@ -1,0 +1,154 @@
+/// Text and bars: the title, what counts in flight, and the end. Lengths are hundredths of the picture's shorter side.
+namespace game
+
+const WHITE: u32 = 0xF4F8FF
+const DIM: u32 = 0x9FB2D8
+const NIGHT: u32 = 0x070C1E
+
+fn words(mut w: kit.Words, g: Play) {
+    if !g.flying { title(mut w, g) } else if g.flight.over() { result(mut w, g) } else { flight_words(mut w, g) }
+}
+
+/// 47.32 seconds as `0:47.32`.
+fn clock(ticks: u32) -> str {
+    let hundredths = (ticks * 5 + 1) / 3
+    let (minutes, seconds, rest) = (hundredths / 6000, hundredths / 100 % 60, hundredths % 100)
+    let (a, b) = (if seconds < 10 { "0" } else { "" }, if rest < 10 { "0" } else { "" })
+    "$minutes:$a$seconds.$b$rest"
+}
+
+/// Words that come and go. A letter keeps its shadow however faint it is, so the last of it is left out.
+fn say(mut w: kit.Words, corner: kit.Corner, x: f32, y: f32, size: f32, color: kit.Color, k: f32, text: str) {
+    if k > 0.2 { w.text(corner, x, y, size, color.faded(k), text) }
+}
+
+/// A key as it lies on the keyboard.
+fn key(mut w: kit.Words, x: f32, y: f32, wide: f32, name: str, k: f32) {
+    if k <= 0.2 { return }
+    w.box(.Left, x, y, wide, 6.0, 1.1, kit.rgb(0x1B2747).faded(0.85 * k))
+    say(mut w, .Left, x + wide * 0.5 - name.len().to_f32() * 1.02, y, 4.2, kit.rgb(WHITE), k, name)
+}
+
+/// Comes in softly between two moments, in steps.
+fn come(clock: u32, from: u32, long: u32) -> f32 {
+    // in sixteenths, so that the page isn't written anew for a change nobody sees
+    let k = if clock <= from { 0.0 } else { ((clock - from).to_f32() / long.to_f32()).min(1.0) }
+    (smooth(k) * 16.0).round() / 16.0
+}
+/// Slowly brighter and darker, for what waits to be pressed.
+fn breath(clock: u32) -> f32 { ((0.84 + 0.16 * (clock.to_f32() * 0.075).sin()) * 24.0).round() / 24.0 }
+
+fn title(mut w: kit.Words, g: Play) {
+    let t = g.clock
+    let (a, b, c) = (come(t, 4, 40), come(t, 22, 36), come(t, 44, 36))
+    w.box(.Left, 10.0, -25.0, 13.0 * a, 0.7, 0.3, kit.rgb(AMBER))
+    say(mut w, .Left, 9.4 + (1.0 - a) * 3.0, -15.0, 19.0, kit.rgb(WHITE), a, "SLIPSTREAM")
+    say(mut w, .Left, 10.0, -3.0, 5.0, kit.rgb(DIM), b, "Follow the light through $GATES gates. Mind the rocks.")
+    let y: f32 = 9.5
+    key(mut w, 10.0, y, 6.0, "W", b)
+    key(mut w, 17.0, y, 6.0, "A", b)
+    key(mut w, 24.0, y, 6.0, "S", b)
+    key(mut w, 31.0, y, 6.0, "D", b)
+    say(mut w, .Left, 39.0, y, 4.4, kit.rgb(DIM), b, "or arrows: steer")
+    key(mut w, 10.0, y + 8.0, 27.0, "SPACE", b)
+    say(mut w, .Left, 39.0, y + 8.0, 4.4, kit.rgb(DIM), b, "hold: boost")
+    say(mut w, .Left, 10.0, y + 20.5, 6.4, kit.rgb(AMBER), c * breath(t), "Press SPACE to fly")
+    say(mut w, .BottomLeft, 10.0, 4.0, 4.0, kit.rgb(DIM), c * 0.8, "M: sound on or off")
+    if g.best > 0 { say(mut w, .Left, 10.0, y + 28.0, 4.4, kit.rgb(DIM), c, "Best ${clock(g.best)}") }
+}
+
+fn flight_words(mut w: kit.Words, g: Play) {
+    let f = g.flight
+    let k = come(f.ticks, 20, 40)
+    if k <= 0.2 { return }
+    let (white, dim) = (kit.rgb(WHITE).faded(k), kit.rgb(DIM).faded(k))
+    // the time
+    w.text(.TopLeft, 4.0, 4.0, 7.0, white, clock(f.ticks))
+    if g.best > 0 { w.text(.TopLeft, 4.0, 11.6, 4.0, dim, "Best ${clock(g.best)}") }
+    // the gates, one mark each
+    let wide: f32 = 2.7
+    for i in 0..GATES {
+        let x = (i.to_f32() - (GATES - 1).to_f32() * 0.5) * (wide + 0.6)
+        let now = i == f.passed
+        let color = if i < f.passed { kit.rgb(if f.hit(i) { ICE } else { RED }) } else if now { kit.rgb(AMBER) } else { kit.rgb(DIM).faded(0.34) }
+        w.box(.Top, x, if now { 4.6 } else { 5.0 }, wide, if now { 1.8 } else { 1.0 }, 0.5, color.faded(k))
+    }
+    w.text(.TopRight, 4.0, 4.0, 7.0, white, "${f.score} / $GATES")
+    w.text(.TopRight, 4.0, 11.6, 4.0, dim, "gates")
+    // shields
+    w.text(.BottomLeft, 4.0, 9.0, 4.2, if f.shields == 1 { kit.rgb(RED).faded(k * breath(f.ticks * 3)) } else { dim }, if f.shields == 1 { "Last shield" } else { "Shields" })
+    for i in 0..SHIELDS {
+        let there = i < f.shields
+        let color = if !there { kit.rgb(DIM).faded(0.25) } else if f.shields == 1 { kit.rgb(RED) } else { kit.rgb(ICE) }
+        w.box(.BottomLeft, 4.0 + i.to_f32() * 7.6, 4.6, 6.8, 2.0, 0.6, color.faded(k))
+    }
+    // boost, and how fast it goes
+    let blue = if f.pushing { kit.rgb(WHITE) } else { kit.rgb(0x6FA8FF) }
+    w.text(.BottomRight, 15.0, 8.2, 7.0, white, "${(f.speed * 30.0).to_u32()}")
+    w.text(.BottomRight, 4.0, 9.0, 4.2, dim, "km/h")
+    w.bar(.BottomRight, 4.0, 4.6, 40.0, 2.0, f.boost, blue.faded(k))
+    w.text(.BottomRight, 34.6, 9.0, 4.2, if f.boost > 0.25 && !f.pushing { white } else { dim }, "SPACE")
+    // what just happened
+    if f.ticks < 95 {
+        say(mut w, .Top, 0.0, 20.0, 6.0, kit.rgb(WHITE), come(f.ticks, 12, 20) * (1.0 - come(f.ticks, 75, 20)), "Follow the light")
+        return
+    }
+    // what somebody hasn't found out yet, one thing at a time
+    let hint = if !f.steered { "W A S D or arrows to steer" } else if f.lit == 0 && f.boost > 0.55 && f.shields > 1 { "Hold SPACE to boost" } else { "" }
+    if !hint.is_empty() { say(mut w, .Top, 0.0, 29.5, 5.2, kit.rgb(WHITE), breath(f.ticks * 2), hint) }
+    if f.note == .Nothing { return }
+    let age = f.ticks - f.noted
+    if age > 50 { return }
+    let gone = 1.0 - come(age, 26, 24)
+    // it jumps out a little and settles
+    let big = 1.0 + 0.35 * (1.0 - age.to_f32() / 7.0).max(0.0)
+    let (says, color) = match f.note {
+        .Nothing => ("", ICE)
+        .Clean => ("CLEAN", 0xFFE9B0u32)
+        .Through => ("GATE", ICE)
+        .Close => ("CLOSE!", AMBER)
+        .Missed => ("MISSED", RED)
+        .Struck => ("HIT", RED)
+    }
+    say(mut w, .Top, 0.0, 15.0, 8.0 * big, kit.rgb(color), gone, says)
+    if f.chain >= 3 && (f.note == .Clean || f.note == .Through) {
+        say(mut w, .Top, 0.0, 24.5, 5.0, kit.rgb(WHITE), gone * 0.9, if f.mended { "${f.chain} in a row, shield restored" } else { "${f.chain} in a row" })
+    }
+    if age < 14 && (f.note == .Missed || f.note == .Struck) {
+        // the whole picture winces
+        let k = ((1.0 - age.to_f32() / 14.0) * 12.0).round() / 12.0
+        w.box(.Middle, 0.0, 0.0, 500.0, 300.0, 0.0, kit.rgb(0xFF4A30).faded(0.15 * k))
+    }
+}
+
+fn result(mut w: kit.Words, g: Play) {
+    let f = g.flight
+    let t = g.ended
+    let won = f.won()
+    let (a, b, c, d) = (come(t, 50, 18), come(t, 60, 18), come(t, 70, 18), come(t, 82, 18))
+    if a <= 0.2 {
+        say(mut w, .Top, 0.0, 18.0, 11.0, kit.rgb(if won { 0xFFE9B0 } else { RED }), come(t, 0, 8) * (1.0 - come(t, 40, 12)), if won { "FINISH" } else { "SHIP LOST" })
+        return
+    }
+    let (color, name) = match f.medal() { 3 => (0xFFCF5Au32, "Golden flight"), 2 => (0xD5E2F2u32, "Silver flight"), _ => (0xE39A62u32, "Bronze flight") }
+    let hue = kit.rgb(if won { color } else { RED })
+    w.box(.Left, 8.0, 0.0, 70.0, 70.0, 1.6, kit.rgb(NIGHT).faded(0.62 * a))
+    w.box(.Left, 14.0, -27.0, 13.0 * a, 0.7, 0.3, hue)
+    if won {
+        say(mut w, .Left, 14.0, -21.0, 5.0, hue, a, name)
+        say(mut w, .Left, 13.6, -11.5, 14.0, kit.rgb(WHITE), a, clock(f.ticks))
+        say(mut w, .Left, 14.0, -2.5, 4.4, (if g.record { hue } else { kit.rgb(DIM) }), b, if g.record { "Your best time" } else { "Best ${clock(g.best)}" })
+    } else {
+        say(mut w, .Left, 14.0, -21.0, 5.0, hue, a, "No shields left")
+        say(mut w, .Left, 13.6, -11.5, 11.6, kit.rgb(WHITE), a, "Gate ${f.passed} of $GATES")
+        say(mut w, .Left, 14.0, -2.5, 4.4, kit.rgb(DIM), b, "$MEND gates in a row bring one back")
+    }
+    row(mut w, 5.0, "Gates", "${f.score} / $GATES", c)
+    row(mut w, 11.0, "Through the middle", "${f.clean}", c)
+    row(mut w, 17.0, "Longest chain", "${f.longest}", c)
+    say(mut w, .Left, 14.0, 27.0, 6.0, kit.rgb(AMBER), d * breath(t), if won { "SPACE to fly again" } else { "SPACE to try again" })
+}
+fn row(mut w: kit.Words, y: f32, name: str, value: str, k: f32) {
+    say(mut w, .Left, 14.0, y, 4.6, kit.rgb(DIM), k, name)
+    say(mut w, .Left, 58.0, y, 4.6, kit.rgb(WHITE), k, value)
+}

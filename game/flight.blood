@@ -1,0 +1,231 @@
+/// Slipstream: the rules. The ship flies ahead by itself, the player steers across. Metres and seconds.
+/// Nothing in here knows about the picture.
+namespace game
+
+const GATES: u32 = 24
+/// From the start to the first gate, and from one gate to the next.
+const FIRST: f32 = 120.0
+const SPACING: f32 = 92.0
+/// The gate as it is drawn: the model's hole times this.
+const GATE_SIZE: f32 = 1.75
+/// So far off the middle a gate still counts, and so near it is a clean one.
+const CATCH: f32 = 3.6
+const CLEAN: f32 = 1.3
+const SHIELDS: u32 = 5
+/// This many gates in a row bring back a shield.
+const MEND: u32 = 4
+/// How far one can fly to the sides, and up and down.
+const WIDE: f32 = 10.0
+const HIGH: f32 = 6.0
+const STEER: f32 = 14.0
+const GRIP: f32 = 95.0
+const CRUISE: f32 = 35.0
+const PUSH: f32 = 18.0
+/// The ship as a ball, a good deal smaller than it looks.
+const BODY: f32 = 0.5
+const ROCKS: u32 = 20
+
+fn gate(k: u32) -> kit.Vec3 {
+    let course: [(f32, f32); 24] = [
+        (0.0, 0.0), (-3.0, 0.4), (-5.6, 1.8), (-2.4, 3.2), (2.4, 2.4), (5.6, 0.0), (3.2, -2.8), (-2.0, -3.2),
+        (-7.0, -0.8), (-7.0, 3.4), (-0.8, 4.4), (5.6, 3.4), (8.0, -0.8), (3.6, -4.2), (-3.2, -4.0), (-8.0, -1.0),
+        (-1.0, 1.0), (6.8, 2.8), (0.8, 4.6), (-6.8, 2.2), (-3.4, -3.8), (4.4, -4.2), (7.4, 1.0), (0.0, 0.0),
+    ]
+    let (x, y) = course[k.to_u64()]
+    kit.vec3(x, y, -FIRST - SPACING * k.to_f32())
+}
+
+/// `model`: its number in `about`.
+@derive(Copy)
+struct Rock { at: kit.Vec3, radius: f32, model: u32 }
+
+/// Rocks beside the way, and from the second third on right in it.
+fn rock(i: u32) -> Rock {
+    // after which gate, how far on to the next, how far off the straight line, radius, model
+    let all: [(u32, f32, f32, f32, f32, u32); 20] = [
+        (2, 0.50, 5.0, -2.2, 2.5, 3), (4, 0.50, -1.4, -5.0, 2.3, 6), (6, 0.45, 5.0, 0.8, 2.6, 7), (7, 0.55, 1.2, 4.8, 2.2, 8),
+        (8, 0.50, -0.5, 0.2, 1.9, 8), (9, 0.55, 4.8, -2.4, 2.6, 6), (10, 0.50, 0.3, 0.6, 2.1, 3), (11, 0.45, -4.8, -1.4, 2.6, 7),
+        (12, 0.50, 0.6, -0.3, 2.0, 8), (13, 0.35, 0.6, 4.9, 2.5, 6), (14, 0.50, -0.1, -0.5, 2.2, 3), (15, 0.50, 4.2, -3.6, 2.6, 7),
+        (16, 0.50, 0.3, 0.5, 2.1, 6), (17, 0.60, -4.6, -2.0, 2.6, 7), (18, 0.50, 0.4, 0.4, 2.2, 3), (19, 0.50, 4.4, -2.8, 2.4, 6),
+        (20, 0.50, -0.3, -0.5, 2.1, 8), (21, 0.55, -4.0, 3.4, 2.6, 7), (22, 0.48, 0.5, 0.4, 2.2, 3), (22, 0.84, -4.8, 2.4, 2.4, 6),
+    ]
+    let (after, share, x, y, radius, model) = all[i.to_u64()]
+    Rock { at: gate(after).mix(gate(after + 1), share).plus(kit.vec3(x, y, 0.0)), radius, model }
+}
+
+fn smooth(k: f32) -> f32 {
+    let t = k.clamp(0.0, 1.0)
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// The stream: the good way through all gates and round every rock. The picture shows it, and `auto` flies in it.
+fn stream(z: f32) -> kit.Vec3 {
+    let along = (-z - FIRST) / SPACING
+    let here = if along <= 0.0 { gate(0) } else if along >= (GATES - 1).to_f32() { gate(GATES - 1) } else {
+        let k = along.to_u32()
+        gate(k).mix(gate(k + 1), smooth(along - k.to_f32()))
+    }
+    let place = kit.vec3(here.x, here.y, 0.0)
+    for i in 0..ROCKS {
+        let r = rock(i)
+        let near = smooth(1.0 - (z - r.at.z).abs() / 34.0)
+        if near <= 0.0 { continue }
+        let off = kit.vec3(place.x - r.at.x, place.y - r.at.y, 0.0)
+        let short = r.radius + 2.9 - off.length()
+        if short > 0.0 { place = place.plus(off.unit_or(kit.UP).times(short * near)) }
+    }
+    kit.vec3(place.x, place.y, z)
+}
+
+/// What happened last, for the picture and the words.
+@derive(Copy, Eq)
+enum Note { Nothing, Through, Clean, Missed, Struck, Close }
+
+@derive(Copy)
+struct Flight {
+    at: kit.Vec3 = kit.Vec3 {}
+    /// Across only.
+    velocity: kit.Vec3 = kit.Vec3 {}
+    speed: f32 = 14.0
+    ticks: u32 = 0
+    passed: u32 = 0
+    score: u32 = 0
+    /// Bit k: went through gate k.
+    hits: u32 = 0
+    clean: u32 = 0
+    chain: u32 = 0
+    longest: u32 = 0
+    shields: u32 = SHIELDS
+    strikes: u32 = 0
+    /// Bit i: rock i is in pieces.
+    broken: u32 = 0
+    /// The last gate brought back a shield.
+    mended: bool = false
+    /// 0 empty to 1 full.
+    boost: f32 = 0.35
+    pushing: bool = false
+    /// The step in which it last began to push, 0 for never; and whether it was steered at all. Only for picture and hints.
+    lit: u32 = 0
+    steered: bool = false
+    note: Note = Note.Nothing
+    /// The step in which it happened, and in which something last hurt.
+    noted: u32 = 0
+    hurt: u32 = 0
+}
+
+fn Flight.misses(f: Flight) -> u32 { f.passed - f.score }
+fn Flight.won(f: Flight) -> bool { f.passed == GATES && f.shields > 0 }
+fn Flight.over(f: Flight) -> bool { f.shields == 0 || f.passed == GATES }
+fn Flight.hit(f: Flight, k: u32) -> bool { f.hits >> k & 1 == 1 }
+/// 3 gold: nothing missed and nothing touched. 2 silver, 1 bronze.
+fn Flight.medal(f: Flight) -> u32 {
+    let faults = f.misses() + f.strikes
+    if faults == 0 { 3 } else if faults <= 2 { 2 } else { 1 }
+}
+
+/// How far off the gate's middle, across.
+fn off_middle(at: kit.Vec3, target: kit.Vec3) -> f32 { kit.vec3(at.x - target.x, at.y - target.y, 0.0).length() }
+fn aligned(at: kit.Vec3, target: kit.Vec3) -> bool { off_middle(at, target) <= CATCH }
+
+fn Flight.say(mut f: Flight, note: Note) { f.note = note ; f.noted = f.ticks }
+fn Flight.harm(mut f: Flight, note: Note) {
+    f.say(note)
+    f.hurt = f.ticks
+    f.chain = 0
+    f.shields -= 1
+}
+
+fn Flight.fly(mut f: Flight, right: f32, up: f32, push: bool) {
+    if f.over() { return }
+    f.ticks += 1
+    let want = kit.vec3(right, up, 0.0).at_most(1.0).times(STEER)
+    // whoever lets go near the middle is drawn into it, gently, but never towards a rock
+    let d = gate(f.passed).minus(f.at)
+    if d.z > -80.0 && off_middle(f.at, gate(f.passed)) < CATCH && !f.blocked() {
+        if right == 0.0 { want.x = (d.x * 2.5).clamp(-5.0, 5.0) }
+        if up == 0.0 { want.y = (d.y * 2.5).clamp(-5.0, 5.0) }
+    }
+    f.velocity = f.velocity.towards(want, GRIP * kit.STEP)
+    if right != 0.0 || up != 0.0 { f.steered = true }
+    let was = f.pushing
+    f.pushing = push && f.boost > 0.0
+    if f.pushing && !was { f.lit = f.ticks }
+    if f.pushing { f.boost = (f.boost - kit.STEP / 2.6).max(0.0) }
+    let cruise = CRUISE + 0.9 * f.chain.to_f32().min(12.0) + (if f.pushing { PUSH } else { 0.0 })
+    f.speed += (cruise - f.speed).clamp(-26.0 * kit.STEP, 42.0 * kit.STEP)
+    let from = f.at
+    let next = from.plus(f.velocity.times(kit.STEP))
+    if next.x.abs() > WIDE { f.velocity.x = 0.0 }
+    if next.y.abs() > HIGH { f.velocity.y = 0.0 }
+    f.at = kit.vec3(next.x.clamp(-WIDE, WIDE), next.y.clamp(-HIGH, HIGH), from.z - f.speed * kit.STEP)
+    f.meet_rocks(from)
+    if f.shields > 0 { f.meet_gate(from) }
+}
+
+/// Whether a rock lies before the ship on the way to the next gate, near enough to run into it.
+fn Flight.blocked(f: Flight) -> bool {
+    for i in 0..ROCKS {
+        if f.broken >> i & 1 == 1 { continue }
+        let r = rock(i)
+        if r.at.z < f.at.z + r.radius && r.at.z > gate(f.passed).z && off_middle(f.at, r.at) < r.radius + 4.0 { return true }
+    }
+    false
+}
+
+fn Flight.meet_rocks(mut f: Flight, from: kit.Vec3) {
+    let way = f.at.minus(from)
+    for i in 0..ROCKS {
+        if f.broken >> i & 1 == 1 { continue }
+        let r = rock(i)
+        let reach = r.radius * 0.80 + BODY
+        if from.z < r.at.z - reach || f.at.z > r.at.z + reach { continue }
+        // the nearest place of the whole step, not only of its end
+        let share = (r.at.minus(from).dot(way) / way.dot(way).max(0.000001)).clamp(0.0, 1.0)
+        let off = from.plus(way.times(share)).minus(r.at)
+        let safe = f.hurt > 0 && f.ticks < f.hurt + 60
+        if off.length() < reach && !safe {
+            f.harm(.Struck)
+            f.strikes += 1
+            f.broken |= 1 << i
+            f.speed *= 0.62
+            f.velocity = kit.vec3(off.x, off.y, 0.0).unit_or(kit.UP).times(9.0)
+            return
+        }
+        if from.z > r.at.z && f.at.z <= r.at.z && off_middle(f.at, r.at) < r.radius + 2.0 && !safe {
+            f.boost = (f.boost + 0.1).min(1.0)
+            f.say(.Close)
+        }
+    }
+}
+
+fn Flight.meet_gate(mut f: Flight, from: kit.Vec3) {
+    let target = gate(f.passed)
+    if f.at.z > target.z { return }
+    // where it went through the gate's plane, between two steps
+    let share = (from.z - target.z) / (from.z - f.at.z)
+    let off = off_middle(from.mix(f.at, share), target)
+    let k = f.passed
+    f.passed += 1
+    if off > CATCH {
+        f.harm(.Missed)
+        f.speed *= 0.8
+        return
+    }
+    f.hits |= 1 << k
+    f.score += 1
+    f.chain += 1
+    f.longest = std.num.max(f.longest, f.chain)
+    f.mended = f.chain % MEND == 0 && f.shields < SHIELDS
+    if f.mended { f.shields += 1 }
+    let clean = off <= CLEAN
+    if clean { f.clean += 1 }
+    f.boost = (f.boost + (if clean { 0.22 } else { 0.13 })).min(1.0)
+    f.say(if clean { Note.Clean } else { Note.Through })
+}
+
+/// After the end it only glides on.
+fn Flight.glide(mut f: Flight) {
+    f.speed *= 0.965
+    f.velocity = f.velocity.times(0.93)
+    f.at = f.at.plus(f.velocity.times(kit.STEP)).minus(kit.vec3(0.0, 0.0, f.speed * kit.STEP))
+}

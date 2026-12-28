@@ -1,0 +1,161 @@
+namespace game
+
+/// The game's own player, until the flight is over.
+priv fn whole(seed: u64) -> kit.Run<Play> {
+    let r = kit.run<Play>(seed, 1)
+    for _ in 0..6000 {
+        if r.game.flying && r.game.flight.over() { break }
+        r.step(r.game.auto() ?? kit.Moves {})
+    }
+    r
+}
+
+test "the title waits, and one key begins the flight" {
+    let r = kit.run<Play>(7, 0)
+    for _ in 0..200 { r.step(kit.Moves {}) }
+    assert r.game.state() == .Menu && r.game.flight.at.z == 0.0
+    assert r.picture(1.0).things.len() > 0
+    r.step(kit.Moves { held: kit.holding([GO]) })
+    assert r.game.state() == .Playing && r.game.flight.at.z < 0.0
+    assert r.picture(0.5).things.len() > 0
+}
+
+test "its own player takes every gate and touches no rock" {
+    let r = whole(7)
+    let f = r.game.flight
+    assert f.won() && f.score == GATES && f.strikes == 0 && f.medal() == 3
+    assert r.game.best == f.ticks
+}
+
+test "whoever does nothing loses all shields" {
+    let f = Flight {}
+    for _ in 0..3000 { f.fly(0.0, 0.0, false) }
+    assert f.over() && !f.won() && f.shields == 0
+}
+
+test "the stream goes through every gate and round every rock" {
+    for k in 0..GATES { assert off_middle(stream(gate(k).z), gate(k)) < CLEAN }
+    for i in 0..ROCKS {
+        let r = rock(i)
+        for step in 0..21u32 {
+            let z = r.at.z - 10.0 + step.to_f32()
+            let way = stream(z)
+            assert way.far_from(r.at) > r.radius + BODY + 0.6
+            // and where one can fly
+            assert way.x.abs() < WIDE - 0.5 && way.y.abs() < HIGH - 0.4
+        }
+    }
+}
+
+test "a gate counts up to its edge, and a miss costs a shield" {
+    let near = Flight { at: gate(0).plus(kit.vec3(CATCH - 0.2, 0.0, 0.3)), speed: CRUISE, chain: 4 }
+    near.fly(1.0, 0.0, false)
+    assert near.score == 1 && near.chain == 5 && near.shields == SHIELDS
+    let wide = Flight { at: gate(0).plus(kit.vec3(CATCH + 0.2, 0.0, 0.3)), speed: CRUISE, chain: 4 }
+    wide.fly(1.0, 0.0, false)
+    assert wide.score == 0 && wide.passed == 1 && wide.chain == 0 && wide.shields == SHIELDS - 1
+}
+
+test "a rock hurts once, not in every step" {
+    let r = rock(4)
+    let f = Flight { at: r.at.plus(kit.vec3(0.0, 0.0, 6.0)), speed: CRUISE, passed: 9 }
+    for _ in 0..30 { f.fly(0.0, 0.0, false) }
+    assert f.strikes == 1 && f.shields == SHIELDS - 1
+}
+
+test "the pictures of a flight are whole, on every level and at the end" {
+    for level in 0..3u32 {
+        let r = kit.run<Play>(3, level)
+        for _ in 0..400 { r.step(r.game.auto() ?? kit.Moves {}) }
+        let p = r.picture(0.4)
+        assert p.things.len() > 20 && p.sprites.len() < 900
+        assert r.problem().is_empty()
+    }
+}
+
+test "a new flight after the end is like the very first one" {
+    let first = kit.run<Play>(7, 1)
+    first.step(kit.Moves { held: kit.holding([GO]) })
+    first.step(kit.Moves {})
+    let r = whole(7)
+    for _ in 0..200 { r.step(kit.Moves {}) }
+    r.step(kit.Moves { held: kit.holding([GO]) })
+    r.step(kit.Moves {})
+    let (a, b) = (first.game.flight, r.game.flight)
+    assert a.ticks == 2 && b.ticks == 2 && a.at == b.at && a.speed == b.speed
+    assert r.game.ended == 0 && r.game.clock == first.game.clock && r.game.best > 0
+}
+
+test "no rock is jumped over at full speed, and its back is hard too" {
+    let r = rock(4)
+    for k in 0..12u32 {
+        let f = Flight { at: r.at.plus(kit.vec3(0.0, r.radius * 0.8, 6.0 + k.to_f32() * 0.09)), speed: 65.0, passed: 9, boost: 1.0, chain: 9 }
+        for _ in 0..14 { f.fly(0.0, 0.0, true) }
+        assert f.strikes == 1
+    }
+}
+
+/// How often a sound has been begun while `r` goes on for `steps` steps.
+priv fn begun(mut r: kit.Run<Play>, steps: u32, held: u32, flies: bool, what: [str]) -> Vec<u32> {
+    let out: Vec<u32> = [0 for _ in what]
+    for _ in 0..steps {
+        r.step(if flies { r.game.auto() ?? kit.Moves {} } else { kit.Moves { held } })
+        assert !r.sound.lines().contains("wrong")
+        for line in r.sound.lines().lines() {
+            for k in 0..what.len() { if line.starts_with("play ${what[k]} ") { out[k] += 1 } }
+        }
+    }
+    out
+}
+
+test "every gate is heard once, and the win after the last" {
+    let r = kit.run<Play>(7, 1)
+    let n = begun(mut r, 2900, 0, true, ["click", "pass", "win", "lose", "hit", "break"])
+    assert r.game.flight.won() && n[0] == 1 && n[1] == GATES && n[2] == 1 && n[3] == 0 && n[4] == 0 && n[5] == 0
+}
+
+test "missed gates and the end are heard, a held key makes no noise of its own" {
+    let r = kit.run<Play>(7, 1)
+    r.step(kit.Moves { held: kit.holding([GO]) })
+    let n = begun(mut r, 1200, kit.holding([RIGHT]), false, ["hit", "lose", "win", "click", "pass", "break"])
+    assert r.game.flight.shields == 0 && n[0] == SHIELDS && n[1] == 1 && n[2] == 0 && n[3] == 0 && n[4] == 0 && n[5] == 0
+}
+
+test "a rock is heard as a blow, and a shield that comes back as a second note" {
+    let r = kit.run<Play>(7, 1)
+    r.step(kit.Moves { held: kit.holding([GO]) })
+    r.step(kit.Moves {})
+    r.game.flight.passed = 9
+    let at = rock(4).at
+    r.game.flight.at = kit.vec3(at.x, at.y, at.z + 20.0)
+    let n = begun(mut r, 60, 0, false, ["hit", "break"])
+    assert r.game.flight.strikes == 1 && r.game.flight.shields == SHIELDS - 1 && n[0] == 1 && n[1] == 1
+    let gates = r.game.flight.score
+    let m = begun(mut r, 900, 0, true, ["pass"])
+    assert r.game.flight.shields == SHIELDS && r.game.flight.strikes == 1 && m[0] == r.game.flight.score - gates + 1
+}
+
+test "what waits after the end is not heard in the next flight" {
+    let r = kit.run<Play>(7, 1)
+    r.step(kit.Moves { held: kit.holding([GO]) })
+    for _ in 0..3000 { if r.game.flight.over() { break } ; r.step(kit.Moves { held: kit.holding([RIGHT]) }) }
+    assert r.game.flight.over()
+    r.step(kit.Moves { held: kit.holding([RESTART]) })
+    let n = begun(mut r, 90, 0, false, ["lose", "win", "click"])
+    assert r.game.state() == .Playing && n[0] == 0 && n[1] == 0 && n[2] == 0
+}
+
+test "the music goes on from the title through a loss into the next flight" {
+    let r = kit.run<Play>(7, 1)
+    let steps = 0u32
+    let heard = 0u32
+    let ends = 0u32
+    for k in 0..1600u32 {
+        let held = if k == 30 { kit.holding([GO]) } else if k > 30 && k < 1300 { kit.holding([RIGHT]) } else if k == 1300 { kit.holding([RESTART]) } else { 0 }
+        r.step(kit.Moves { held })
+        steps += 1
+        if r.game.flying && r.game.flight.over() { ends += 1 }
+        for line in r.sound.lines().lines() { if line == "hold music 0.2 1" { heard += 1 } }
+    }
+    assert ends > 0 && r.game.state() == .Playing && heard == steps
+}
