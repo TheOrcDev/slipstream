@@ -6,7 +6,7 @@ You steer a spaceship through 24 gates and round the rocks. Every gate you miss 
 
 **[Play it in your browser](https://slipstream-e625f9daf0.vercel.app)**
 
-Slipstream is a small 3D game made with [ORC BLOOD](https://github.com/TheOrcDev/orc-blood), an open-source game engine for coding agents ([orcblood.dev](https://www.orcblood.dev)). This is its whole source: take it apart, change it, or make another game out of it.
+Slipstream is a 3D game made with [ORC BLOOD](https://github.com/TheOrcDev/orc-blood), an open-source game engine for coding agents ([orcblood.dev](https://www.orcblood.dev)). This is its whole source: take it apart, change it, or make another game out of it.
 
 ## Keys
 | Key | What it does |
