@@ -41,8 +41,8 @@ fn breath(clock: u32) -> f32 { ((0.84 + 0.16 * (clock.to_f32() * 0.075).sin()) *
 fn title(mut w: kit.Words, g: Play) {
     let t = g.clock
     let (a, b, c) = (come(t, 4, 40), come(t, 22, 36), come(t, 44, 36))
-    w.box(.Left, 10.0, -25.0, 13.0 * a, 0.7, 0.3, kit.rgb(AMBER))
-    say(mut w, .Left, 9.4 + (1.0 - a) * 3.0, -15.0, 19.0, kit.rgb(WHITE), a, "SLIPSTREAM")
+    w.box(.Left, 10.0, -30.0, 13.0 * a, 0.7, 0.3, kit.rgb(AMBER))
+    say(mut w, .Left, 9.4 + (1.0 - a) * 3.0, -18.0, 19.0, kit.rgb(WHITE), a, "SLIPSTREAM")
     say(mut w, .Left, 10.0, -3.0, 5.0, kit.rgb(DIM), b, "Follow the light through $GATES gates. Mind the rocks.")
     let y: f32 = 9.5
     key(mut w, 10.0, y, 6.0, "W", b)
@@ -52,9 +52,9 @@ fn title(mut w: kit.Words, g: Play) {
     say(mut w, .Left, 39.0, y, 4.4, kit.rgb(DIM), b, "or arrows: steer")
     key(mut w, 10.0, y + 8.0, 27.0, "SPACE", b)
     say(mut w, .Left, 39.0, y + 8.0, 4.4, kit.rgb(DIM), b, "hold: boost")
-    say(mut w, .Left, 10.0, y + 20.5, 6.4, kit.rgb(AMBER), c * breath(t), "Press SPACE to fly")
+    say(mut w, .Left, 10.0, y + 20.0, 6.4, kit.rgb(AMBER), c * breath(t), "Press SPACE to fly")
     say(mut w, .BottomLeft, 10.0, 4.0, 4.0, kit.rgb(DIM), c * 0.8, "M: sound on or off")
-    if g.best > 0 { say(mut w, .Left, 10.0, y + 28.0, 4.4, kit.rgb(DIM), c, "Best ${clock(g.best)}") }
+    if g.best > 0 { say(mut w, .Left, 10.0, y + 28.4, 4.4, kit.rgb(DIM), c, "Best ${clock(g.best)}") }
 }
 
 fn flight_words(mut w: kit.Words, g: Play) {
@@ -64,7 +64,7 @@ fn flight_words(mut w: kit.Words, g: Play) {
     let (white, dim) = (kit.rgb(WHITE).faded(k), kit.rgb(DIM).faded(k))
     // the time
     w.text(.TopLeft, 4.0, 4.0, 7.0, white, clock(f.ticks))
-    if g.best > 0 { w.text(.TopLeft, 4.0, 11.6, 4.0, dim, "Best ${clock(g.best)}") }
+    if g.best > 0 { w.text(.TopLeft, 4.0, 12.8, 4.0, dim, "Best ${clock(g.best)}") }
     // the gates, one mark each
     let wide: f32 = 2.7
     for i in 0..GATES {
@@ -74,20 +74,20 @@ fn flight_words(mut w: kit.Words, g: Play) {
         w.box(.Top, x, if now { 4.6 } else { 5.0 }, wide, if now { 1.8 } else { 1.0 }, 0.5, color.faded(k))
     }
     w.text(.TopRight, 4.0, 4.0, 7.0, white, "${f.score} / $GATES")
-    w.text(.TopRight, 4.0, 11.6, 4.0, dim, "gates")
+    w.text(.TopRight, 4.0, 12.8, 4.0, dim, "gates")
     // shields
-    w.text(.BottomLeft, 4.0, 11.4, 4.2, if f.shields == 1 { kit.rgb(RED).faded(k * breath(f.ticks * 3)) } else { dim }, if f.shields == 1 { "Last shield" } else { "Shields" })
+    w.text(.BottomLeft, 4.0, 12.2, 4.2, if f.shields == 1 { kit.rgb(RED).faded(k * breath(f.ticks * 3)) } else { dim }, if f.shields == 1 { "Last shield" } else { "Shields" })
     for i in 0..SHIELDS {
         let there = i < f.shields
         let color = if !there { kit.rgb(DIM).faded(0.25) } else if f.shields == 1 { kit.rgb(RED) } else { kit.rgb(ICE) }
-        w.box(.BottomLeft, 4.0 + i.to_f32() * 7.6, 7.0, 6.8, 2.0, 0.6, color.faded(k))
+        w.box(.BottomLeft, 4.0 + i.to_f32() * 7.6, 7.8, 6.8, 2.0, 0.6, color.faded(k))
     }
-    // boost, and how fast it goes
+    // boost, and how fast it goes: the number above its unit, so that the two stay apart with the page's larger text, too
     let blue = if f.pushing { kit.rgb(WHITE) } else { kit.rgb(0x6FA8FF) }
-    w.text(.BottomRight, 15.0, 10.6, 7.0, white, "${(f.speed * 30.0).to_u32()}")
-    w.text(.BottomRight, 4.0, 11.4, 4.2, dim, "km/h")
-    w.bar(.BottomRight, 4.0, 7.0, 40.0, 2.0, f.boost, blue.faded(k))
-    w.text(.BottomRight, 34.6, 11.4, 4.2, if f.boost > 0.25 && !f.pushing { white } else { dim }, "SPACE")
+    w.text(.BottomRight, 4.0, 17.2, 7.0, white, "${(f.speed * 30.0).to_u32()}")
+    w.text(.BottomRight, 4.0, 12.2, 4.2, dim, "km/h")
+    w.bar(.BottomRight, 4.0, 7.8, 40.0, 2.0, f.boost, blue.faded(k))
+    w.text(.BottomRight, 34.6, 12.2, 4.2, if f.boost > 0.25 && !f.pushing { white } else { dim }, "SPACE")
     // what just happened
     if f.ticks < 95 {
         say(mut w, .Top, 0.0, 20.0, 6.0, kit.rgb(WHITE), come(f.ticks, 12, 20) * (1.0 - come(f.ticks, 75, 20)), "Follow the light")
@@ -112,7 +112,7 @@ fn flight_words(mut w: kit.Words, g: Play) {
     }
     say(mut w, .Top, 0.0, 15.0, 8.0 * big, kit.rgb(color), gone, says)
     if f.chain >= 3 && (f.note == .Clean || f.note == .Through) {
-        say(mut w, .Top, 0.0, 24.5, 5.0, kit.rgb(WHITE), gone * 0.9, if f.mended { "${f.chain} in a row, shield restored" } else { "${f.chain} in a row" })
+        say(mut w, .Top, 0.0, 27.0, 5.0, kit.rgb(WHITE), gone * 0.9, if f.mended { "${f.chain} in a row, shield restored" } else { "${f.chain} in a row" })
     }
     if age < 14 && (f.note == .Missed || f.note == .Struck) {
         // the whole picture winces
@@ -132,23 +132,23 @@ fn result(mut w: kit.Words, g: Play) {
     }
     let (color, name) = match f.medal() { 3 => (0xFFCF5Au32, "Golden flight"), 2 => (0xD5E2F2u32, "Silver flight"), _ => (0xE39A62u32, "Bronze flight") }
     let hue = kit.rgb(if won { color } else { RED })
-    w.box(.Left, 8.0, 0.0, 70.0, 70.0, 1.6, kit.rgb(NIGHT).faded(0.62 * a))
-    w.box(.Left, 14.0, -27.0, 13.0 * a, 0.7, 0.3, hue)
+    w.box(.Left, 8.0, 0.0, 84.0, 76.0, 1.6, kit.rgb(NIGHT).faded(0.62 * a))
+    w.box(.Left, 14.0, -31.0, 13.0 * a, 0.7, 0.3, hue)
     if won {
-        say(mut w, .Left, 14.0, -21.0, 5.0, hue, a, name)
-        say(mut w, .Left, 13.6, -11.5, 14.0, kit.rgb(WHITE), a, clock(f.ticks))
-        say(mut w, .Left, 14.0, -2.5, 4.4, (if g.record { hue } else { kit.rgb(DIM) }), b, if g.record { "Your best time" } else { "Best ${clock(g.best)}" })
+        say(mut w, .Left, 14.0, -25.0, 5.0, hue, a, name)
+        say(mut w, .Left, 13.6, -13.0, 14.0, kit.rgb(WHITE), a, clock(f.ticks))
+        say(mut w, .Left, 14.0, -2.0, 4.4, (if g.record { hue } else { kit.rgb(DIM) }), b, if g.record { "Your best time" } else { "Best ${clock(g.best)}" })
     } else {
-        say(mut w, .Left, 14.0, -21.0, 5.0, hue, a, "No shields left")
-        say(mut w, .Left, 13.6, -11.5, 11.6, kit.rgb(WHITE), a, "Gate ${f.passed} of $GATES")
-        say(mut w, .Left, 14.0, -2.5, 4.4, kit.rgb(DIM), b, "$MEND gates in a row bring one back")
+        say(mut w, .Left, 14.0, -25.0, 5.0, hue, a, "No shields left")
+        say(mut w, .Left, 13.6, -13.0, 11.6, kit.rgb(WHITE), a, "Gate ${f.passed} of $GATES")
+        say(mut w, .Left, 14.0, -2.0, 4.4, kit.rgb(DIM), b, "$MEND gates in a row bring one back")
     }
-    row(mut w, 5.0, "Gates", "${f.score} / $GATES", c)
-    row(mut w, 11.0, "Through the middle", "${f.clean}", c)
-    row(mut w, 17.0, "Longest chain", "${f.longest}", c)
-    say(mut w, .Left, 14.0, 27.0, 6.0, kit.rgb(AMBER), d * breath(t), if won { "SPACE to fly again" } else { "SPACE to try again" })
+    row(mut w, 6.5, "Gates", "${f.score} / $GATES", c)
+    row(mut w, 13.5, "Through the middle", "${f.clean}", c)
+    row(mut w, 20.5, "Longest chain", "${f.longest}", c)
+    say(mut w, .Left, 14.0, 31.0, 6.0, kit.rgb(AMBER), d * breath(t), if won { "SPACE to fly again" } else { "SPACE to try again" })
 }
 fn row(mut w: kit.Words, y: f32, name: str, value: str, k: f32) {
     say(mut w, .Left, 14.0, y, 4.6, kit.rgb(DIM), k, name)
-    say(mut w, .Left, 58.0, y, 4.6, kit.rgb(WHITE), k, value)
+    say(mut w, .Left, 69.6, y, 4.6, kit.rgb(WHITE), k, value)
 }
