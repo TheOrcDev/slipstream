@@ -94,7 +94,9 @@ fn flight_words(mut w: kit.Words, g: Play) {
         return
     }
     // what somebody hasn't found out yet, one thing at a time
-    let hint = if !f.steered { "W A S D or arrows to steer" } else if f.lit == 0 && f.boost > 0.55 && f.shields > 1 { "Hold SPACE to boost" } else { "" }
+    // (the gates in a row are told in the same place, and go first)
+    let streak = f.chain >= 3 && (f.note == .Clean || f.note == .Through) && f.ticks - f.noted <= 50
+    let hint = if streak { "" } else if !f.steered { "W A S D or arrows to steer" } else if f.lit == 0 && f.boost > 0.55 && f.shields > 1 { "Hold SPACE to boost" } else { "" }
     if !hint.is_empty() { say(mut w, .Top, 0.0, 29.5, 5.2, kit.rgb(WHITE), breath(f.ticks * 2), hint) }
     if f.note == .Nothing { return }
     let age = f.ticks - f.noted
@@ -111,8 +113,8 @@ fn flight_words(mut w: kit.Words, g: Play) {
         .Struck => ("HIT", RED)
     }
     say(mut w, .Top, 0.0, 15.0, 8.0 * big, kit.rgb(color), gone, says)
-    if f.chain >= 3 && (f.note == .Clean || f.note == .Through) {
-        say(mut w, .Top, 0.0, 27.0, 5.0, kit.rgb(WHITE), gone * 0.9, if f.mended { "${f.chain} in a row, shield restored" } else { "${f.chain} in a row" })
+    if streak {
+        say(mut w, .Top, 0.0, 29.5, 5.0, kit.rgb(WHITE), gone * 0.9, if f.mended { "${f.chain} in a row, shield restored" } else { "${f.chain} in a row" })
     }
     if age < 14 && (f.note == .Missed || f.note == .Struck) {
         // the whole picture winces
