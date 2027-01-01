@@ -76,18 +76,18 @@ fn flight_words(mut w: kit.Words, g: Play) {
     w.text(.TopRight, 4.0, 4.0, 7.0, white, "${f.score} / $GATES")
     w.text(.TopRight, 4.0, 11.6, 4.0, dim, "gates")
     // shields
-    w.text(.BottomLeft, 4.0, 9.0, 4.2, if f.shields == 1 { kit.rgb(RED).faded(k * breath(f.ticks * 3)) } else { dim }, if f.shields == 1 { "Last shield" } else { "Shields" })
+    w.text(.BottomLeft, 4.0, 11.4, 4.2, if f.shields == 1 { kit.rgb(RED).faded(k * breath(f.ticks * 3)) } else { dim }, if f.shields == 1 { "Last shield" } else { "Shields" })
     for i in 0..SHIELDS {
         let there = i < f.shields
         let color = if !there { kit.rgb(DIM).faded(0.25) } else if f.shields == 1 { kit.rgb(RED) } else { kit.rgb(ICE) }
-        w.box(.BottomLeft, 4.0 + i.to_f32() * 7.6, 4.6, 6.8, 2.0, 0.6, color.faded(k))
+        w.box(.BottomLeft, 4.0 + i.to_f32() * 7.6, 7.0, 6.8, 2.0, 0.6, color.faded(k))
     }
     // boost, and how fast it goes
     let blue = if f.pushing { kit.rgb(WHITE) } else { kit.rgb(0x6FA8FF) }
-    w.text(.BottomRight, 15.0, 8.2, 7.0, white, "${(f.speed * 30.0).to_u32()}")
-    w.text(.BottomRight, 4.0, 9.0, 4.2, dim, "km/h")
-    w.bar(.BottomRight, 4.0, 4.6, 40.0, 2.0, f.boost, blue.faded(k))
-    w.text(.BottomRight, 34.6, 9.0, 4.2, if f.boost > 0.25 && !f.pushing { white } else { dim }, "SPACE")
+    w.text(.BottomRight, 15.0, 10.6, 7.0, white, "${(f.speed * 30.0).to_u32()}")
+    w.text(.BottomRight, 4.0, 11.4, 4.2, dim, "km/h")
+    w.bar(.BottomRight, 4.0, 7.0, 40.0, 2.0, f.boost, blue.faded(k))
+    w.text(.BottomRight, 34.6, 11.4, 4.2, if f.boost > 0.25 && !f.pushing { white } else { dim }, "SPACE")
     // what just happened
     if f.ticks < 95 {
         say(mut w, .Top, 0.0, 20.0, 6.0, kit.rgb(WHITE), come(f.ticks, 12, 20) * (1.0 - come(f.ticks, 75, 20)), "Follow the light")
